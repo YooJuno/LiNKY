@@ -15,6 +15,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.addEndpoint("/ws/ws-chat")
                 .setAllowedOriginPatterns("*")
                 .withSockJS();
+
+        registry.addEndpoint("/ws/ws-streaming")
+                .setAllowedOrigins("*")
+                .withSockJS();
     }
 
     @Override

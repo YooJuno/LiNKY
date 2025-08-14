@@ -12,6 +12,7 @@ import com.linky.api.robot.entity.Section;
 import com.linky.api.robot.service.RobotService;
 import com.linky.api.streaming.controller.StreamingController;
 import com.linky.api.streaming.dto.StreamingImage;
+import com.linky.api.streaming.service.StreamingImageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.integration.annotation.ServiceActivator;
@@ -33,6 +34,7 @@ public class MqttService {
     private final MessageChannel mqttOutboundChannel;
     private final OrderService orderService;
     private final RobotService robotService;
+    private final StreamingImageService streamingImageService;
     private final ObjectMapper objectMapper;
 
     public void sendPayload(int robotId, String topicSuffix, Object payloadObj) {
@@ -100,7 +102,8 @@ public class MqttService {
             switch (command) {
                 case "sendStreamingImage":
                     StreamingImage streamingImage = objectMapper.readValue(payload, StreamingImage.class);
-                    StreamingController.broadcastImage(streamingImage.getRobotId(),  streamingImage.getImage());
+                    //StreamingController.broadcastImage(streamingImage.getRobotId(),  streamingImage.getImage());
+                    streamingImageService.streamingImage(streamingImage.getRobotId(), streamingImage.getImage());
                     break;
                 case "updateRobotStatus":
                     UpdateRobotStatusDto updateRobotStatusDto = objectMapper.readValue(payload, UpdateRobotStatusDto.class);
