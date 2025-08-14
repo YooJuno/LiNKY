@@ -69,7 +69,7 @@ public class MqttService {
 
     @ServiceActivator(inputChannel = "mqttInboundChannel")
     public void listenRobotMessage(Message<String> message) {
-
+        log.info("MQTT Message : {}", message);
 
         String topic = (String) message.getHeaders().get("mqtt_receivedTopic");
 

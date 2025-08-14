@@ -14,6 +14,8 @@ import org.springframework.integration.mqtt.outbound.MqttPahoMessageHandler;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
 
+import javax.annotation.PostConstruct;
+
 @Configuration
 public class MqttConfig {
 
@@ -26,13 +28,18 @@ public class MqttConfig {
     @Value("${spring.mqtt.topic}")
     private String topic;
 
+    @PostConstruct
+    public void logBroker() {
+        System.out.println(">> MQTT Broker URL used: " + brokerUrl);
+    }
+
     @Bean
     public MqttPahoClientFactory mqttClientFactory() {
         DefaultMqttPahoClientFactory factory = new DefaultMqttPahoClientFactory();
         MqttConnectOptions options = new  MqttConnectOptions();
         options.setServerURIs(new String[]{brokerUrl});
         options.setAutomaticReconnect(true);
-        options.setCleanSession(false);
+        options.setCleanSession(true);
         factory.setConnectionOptions(options);
         return factory;
     }
