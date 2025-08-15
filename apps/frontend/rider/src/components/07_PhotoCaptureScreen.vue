@@ -69,8 +69,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useAppState } from '../composables/useAppState'
-import { api, apiFunctions } from '../config/api'
-import { api, uploadFile } from '../config/api'
+import { api, apiFunctions, uploadFile } from '../config/api'
 
 const { goToComplete, orderData, receiptData } = useAppState()
 
