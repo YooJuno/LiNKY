@@ -29,7 +29,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useAppState, parseUrlParameters } from '../composables/useAppState'
-import { api } from '../config/api'
+import { api, setOrderLocation } from '../config/api'
 
 const { goToDeliveryTracking, deliveryLocation, deliveryAddress, capturedImage, robotPosition, locationEventSource, startLocationSSE } = useAppState()
 
@@ -199,7 +199,7 @@ const confirmLocation = async () => {
   console.log('백그라운드에서 로봇 ID:', currentRobotId)
   
   try {
-    const result = await api.setOrderLocation(currentOrderId, {
+    const result = await setOrderLocation(currentOrderId, {
       orderId: parseInt(currentOrderId), 
       robotId: parseInt(currentRobotId), // 실제 로봇 ID 사용
       customerLatitude: currentLocation.value.latitude,

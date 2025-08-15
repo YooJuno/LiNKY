@@ -93,7 +93,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useAppState } from '../composables/useAppState'
-import { api } from '../config/api'
+import { api, uploadFile } from '../config/api'
 
 const videoElement = ref(null)
 const canvas = ref(null)
@@ -308,12 +308,27 @@ const sendImageToBackend = async (base64Image) => {
     })
     
     // API 요청 (axios 사용)
-    const result = await api.uploadFile(formData)
+    const result = await uploadFile(formData)
     console.log('이미지 전송 성공:', result.data)
     
   } catch (error) {
     console.error('백엔드 전송 오류:', error)
     // 에러를 throw하지 않고 로그만 출력
+  }
+}
+
+// 사진 전송 함수
+const sendPhoto = async () => {
+  try {
+    const formData = new FormData()
+    formData.append('file', capturedImage.value)
+    formData.append('category', 'photo')
+    
+    const result = await uploadFile(formData)
+    console.log('사진 전송 성공:', result)
+    
+  } catch (error) {
+    console.error('사진 전송 실패:', error)
   }
 }
 

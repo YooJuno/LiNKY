@@ -375,7 +375,7 @@ const processImageAsync = async (base64Image) => {
 
     console.log('API 요청 시작...')
     
-    // API 호출 (axios 사용, 타임아웃은 axios에서 자동 처리)
+    // API 호출 (processOCR 함수 직접 사용)
     const response = await processOCR(base64Image)
     
     const result = response.data
