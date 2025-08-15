@@ -49,7 +49,7 @@
       <div class="step-item">
         <div class="step-icon">
           <div class="icon-circle">
-            <img src="../assets/camera.png" alt="카메라" class="camera-icon" />
+            <img :src="cameraIcon" alt="카메라" class="camera-icon" />
           </div>
         </div>
         <div class="step-content">
@@ -70,6 +70,7 @@
 import { useAppState } from '../composables/useAppState'
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import cameraIcon from '../assets/camera.png'
 
 const { goToScanOption, setProgressPercent } = useAppState()
 const route = useRoute()
