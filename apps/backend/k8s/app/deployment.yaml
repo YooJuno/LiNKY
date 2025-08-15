@@ -31,7 +31,7 @@ spec:
         kubernetes.io/hostname: desktop-dlopf19
       containers:
         - name: linky-backend-1
-          image: parkheejun/linky-backend:1.0.0-20250815_051957
+          image: parkheejun/linky-backend:1.0.0-20250815_072356
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
