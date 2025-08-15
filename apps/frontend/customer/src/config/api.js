@@ -1,14 +1,14 @@
 import axios from 'axios'
 
-// API 설정 파일
+// API 설정 파일 - 상대 경로 사용 (nginx 프록시로 처리)
 const API_CONFIG = {
   // 개발 환경
   development: {
     baseURL: 'http://218.49.207.198'
   },
-  // 프로덕션 환경
+  // 프로덕션 환경 - 상대 경로 사용
   production: {
-    baseURL: 'http://218.49.207.198'
+    baseURL: '/api'
   }
 }
 
