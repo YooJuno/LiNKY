@@ -73,7 +73,7 @@ const generateQRCode = async () => {
   
   try {
     // how-to-use 화면으로 이동하는 URL 생성
-    const baseUrl = window.location.origin
+    const baseUrl = 'https://i13c102.p.ssafy.io'
     generatedUrl.value = `${baseUrl}/rider/how-to-use?robotId=${robotId.value}`
     
     // QR 코드 생성

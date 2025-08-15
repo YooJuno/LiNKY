@@ -174,7 +174,7 @@ const handleScanClick = () => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 80px; /* 60px에서 80px로 증가 */
+  gap: 120px; /* 80px에서 120px로 증가 */
   width: 100%;
   margin-top: 60px;
   position: relative;
@@ -250,7 +250,7 @@ const handleScanClick = () => {
 .footer-section {
   width: 100%;
   padding: 20px 0;
-  margin-top: 100px;
+  margin-top: 60px;
 }
 
 .next-button {
@@ -315,7 +315,7 @@ const handleScanClick = () => {
   }
   
   .steps-section {
-    gap: 53px; /* 48px에서 65px로 증가 */
+    gap: 65px; /* 53px에서 80px로 증가 */
     margin-top: 35px;
   }
   
@@ -345,7 +345,7 @@ const handleScanClick = () => {
   
   .footer-section {
     padding: 20px 0;
-    margin-top: 80px;
+    margin-top: 60px;
   }
 }
 </style> 

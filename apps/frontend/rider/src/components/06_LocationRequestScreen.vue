@@ -282,7 +282,7 @@ const handleCircleClick = () => {
   .send-button {
     height: 52px;
     font-size: 17px;
-    margin-top: 70px;
+    margin-top: 50px;
   }
 }
 </style>

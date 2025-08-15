@@ -691,12 +691,12 @@ onUnmounted(() => {
 }
 
 .instructions {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   flex: 1;
 }
 
 .instruction-line {
-  font-size: 22px;
+  font-size: 26px;
   color: #374151;
   margin: 0 0 8px 0;
   line-height: 1.4;
@@ -720,6 +720,7 @@ onUnmounted(() => {
   transition: all 0.3s ease;
   box-shadow: 0 4px 20px rgba(124, 60, 237, 0.2);
   margin-top: auto;
+  transform: translateY(-5px);
 }
 
 .capture-button:hover:not(:disabled) {
@@ -807,7 +808,7 @@ onUnmounted(() => {
   }
   
   .instruction-line {
-    font-size: 13px;
+    font-size: 16px;
     line-height: 1.4;
     margin-bottom: 6px;
   }
@@ -864,12 +865,12 @@ onUnmounted(() => {
   }
   
   .panel-title {
-    font-size: 16px;
+    font-size: 20px;
     margin-bottom: 10px;
   }
   
   .instruction-line {
-    font-size: 12px;
+    font-size: 13px;
     margin-bottom: 5px;
   }
   

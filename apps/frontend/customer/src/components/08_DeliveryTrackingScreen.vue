@@ -127,11 +127,11 @@
 </template>
 
 <script setup>
-import { onMounted, ref, onUnmounted, computed } from 'vue'
+import { onMounted, ref, onUnmounted, computed, watch } from 'vue'
 import { useAppState } from '../composables/useAppState'
 import DeliveryCompleteModal from './09_DeliveryCompleteModal.vue'
 
-const { openFoodCompartment, deliveryLocation, deliveryAddress, capturedImage, robotId, sectionNum, orderCode } = useAppState()
+const { openFoodCompartment, deliveryLocation, deliveryAddress, capturedImage, robotId, sectionNum, orderCode, robotPosition, locationEventSource, startLocationSSE, stopLocationSSE } = useAppState()
 const showDeliveryCompleteModal = ref(false)
 
 // 스트리밍 관련 상태
@@ -141,10 +141,9 @@ const error = ref(null)
 const isConnected = ref(false)
 const currentImage = ref(null)
 const lastUpdateTime = ref('연결 대기 중...')
-const eventSource = ref(null) // 스트리밍용 SSE
-const locationEventSource = ref(null) // 위치 정보용 SSE
+const eventSource = ref(null) // 통합 SSE (스트리밍 + 위치 정보)
 const robotMarker = ref(null) // 로봇 마커
-const robotPosition = ref({ latitude: 0, longitude: 0 }) // 로봇 현재 위치
+// robotPosition은 useAppState에서 가져옴 (07_LocationSettingScreen에서 SSE로 받은 위치 정보)
 const pickupOverlay = ref(null) // 픽업존 오버레이
 const isPickupZoneSet = ref(false) // 픽업존이 설정되었는지 여부
 
@@ -155,7 +154,7 @@ import homerobotImage from '../assets/homerobot.png'
 const API_BASE_URL = '' // 상대 경로 사용하여 프록시 활용
 
 // 남은 시간/진행바 설정 (백엔드 SSE 위치 데이터로부터 시작)
-const totalCountdownSeconds = 30
+const totalCountdownSeconds = 600
 const remainingSeconds = ref(0)  // 0으로 시작 (백엔드 데이터 대기)
 const isCountdownStarted = ref(false)  // 카운트다운 시작 여부
 const initialProgressPercent = 51
@@ -271,45 +270,63 @@ const checkBackendConnection = async () => {
 
 
 
-// 로봇 마커 업데이트
+// 로봇 마커 업데이트 - 테스트용 주석처리
 const updateRobotMarker = () => {
+  console.log('🔍 updateRobotMarker 함수 시작')
+  console.log('🔍 window.deliveryMap:', !!window.deliveryMap)
+  console.log('🔍 robotPosition.value:', robotPosition.value)
+  console.log('🔍 robotPosition.value.latitude:', robotPosition.value?.latitude)
+  console.log('🔍 robotPosition.value.longitude:', robotPosition.value?.longitude)
+  
   if (!window.deliveryMap || !robotPosition.value.latitude || !robotPosition.value.longitude) {
+    console.log('📍 updateRobotMarker: 지도 또는 로봇 위치 정보 부족')
+    console.log('📍 window.deliveryMap:', !!window.deliveryMap)
+    console.log('📍 robotPosition.value:', robotPosition.value)
     return
   }
   
   try {
+    console.log('📍 updateRobotMarker 시작, useAppState robotPosition:', robotPosition.value)
+    
     const newPosition = new window.kakao.maps.LatLng(
       robotPosition.value.latitude, 
       robotPosition.value.longitude
     )
+    console.log('🔍 새 위치 객체 생성:', newPosition)
+    console.log('🔍 새 위치 위도:', newPosition.getLat())
+    console.log('🔍 새 위치 경도:', newPosition.getLng())
     
-    // 기존 마커가 있으면 제거
-    if (robotMarker.value) {
-      robotMarker.value.setMap(null)
+    // 로봇 마커가 없으면 새로 생성, 있으면 위치만 업데이트
+    if (!robotMarker.value) {
+      console.log('🔍 새 로봇 마커 생성')
+      robotMarker.value = new window.kakao.maps.Marker({
+        position: newPosition,
+        map: window.deliveryMap,
+        title: 'LiNKY 로봇',
+        image: new window.kakao.maps.MarkerImage(
+          homerobotImage,
+          new window.kakao.maps.Size(40, 40)
+        )
+      })
+    } else {
+      console.log('🔍 기존 로봇 마커 위치 업데이트')
+      robotMarker.value.setPosition(newPosition) // 부드러운 이동
     }
     
-    // 새 로봇 마커 생성
-    robotMarker.value = new window.kakao.maps.Marker({
-      position: newPosition,
-      map: window.deliveryMap,
-      title: 'LiNKY 로봇',
-      image: new window.kakao.maps.MarkerImage(
-        homerobotImage,
-        new window.kakao.maps.Size(40, 40)
-      )
-    })
-    
-    console.log('로봇 마커 업데이트:', robotPosition.value)
+    console.log('✅ 로봇 마커 업데이트 완료:', robotPosition.value)
+    console.log('✅ 새 마커 객체:', robotMarker.value)
     
     // 첫 번째 위치를 받았을 때 픽업존 설정
     if (!isPickupZoneSet.value) {
       createPickupZone(robotPosition.value.latitude, robotPosition.value.longitude)
       isPickupZoneSet.value = true
-      console.log('픽업존 위치 설정 완료:', robotPosition.value)
+      console.log('✅ 픽업존 위치 설정 완료:', robotPosition.value)
     }
     
   } catch (error) {
-    console.error('로봇 마커 업데이트 실패:', error)
+    console.error('❌ 로봇 마커 업데이트 실패:', error)
+    console.error('❌ 에러 상세:', error.message)
+    console.error('❌ 에러 스택:', error.stack)
   }
 }
 
@@ -375,14 +392,8 @@ const createPickupZone = (lat, lng) => {
   }
 }
 
-// 위치 추적 중지 (로봇 마커, 픽업존 제거 및 SSE 연결 해제)
+// 위치 추적 중지 (로봇 마커, 픽업존 제거)
 const stopLocationTracking = () => {
-  // 위치 SSE 연결 해제
-  if (locationEventSource.value) {
-    locationEventSource.value.close()
-    locationEventSource.value = null
-  }
-  
   // 로봇 마커 제거
   if (robotMarker.value) {
     robotMarker.value.setMap(null)
@@ -397,93 +408,25 @@ const stopLocationTracking = () => {
   
   // 픽업존 설정 상태 초기화
   isPickupZoneSet.value = false
-}
-
-// (테스트용 위치 추적 코드 제거됨)
-
-// 위치 정보용 SSE 연결 시작 (임시로 기존 스트리밍 SSE 사용)
-const startLocationTracking = () => {
-  if (!robotId.value || robotId.value === '') {
-    console.warn('robotId가 없어서 위치 추적을 시작할 수 없습니다.')
-    return
-  }
   
-  try {
-    console.log('📍 위치 정보 SSE 연결 시작...')
-    
-    // 위치 정보용 SSE 연결 생성 (별도 엔드포인트)
-    const locationSseUrl = `${API_BASE_URL}/api/v1/streaming/location/subscribe/${robotId.value}`
-    locationEventSource.value = new EventSource(locationSseUrl)
-    
-    // 위치 데이터 이벤트 수신
-    locationEventSource.value.addEventListener('robotLocation', (event) => {
-      console.log('📍 robotLocation 이벤트 수신됨!')
-      console.log('📍 이벤트 데이터:', event.data)
-      console.log('📍 이벤트 타입:', event.type)
-      
-      try {
-        const locationData = JSON.parse(event.data)
-        console.log('📍 파싱된 위치 데이터:', locationData)
-        
-        if (locationData.latitude !== undefined && locationData.longitude !== undefined) {
-          console.log('📍 위도/경도 확인됨, 위치 업데이트 시작')
-          
-          // 로봇 위치 업데이트
-          robotPosition.value = {
-            latitude: locationData.latitude,
-            longitude: locationData.longitude
-          }
-          
-          console.log('📍 robotPosition 업데이트됨:', robotPosition.value)
-          
-          // 지도에 로봇 마커 업데이트
-          updateRobotMarker()
-        } else {
-          console.warn('📍 위도/경도가 undefined:', locationData)
-        }
-      } catch (parseError) {
-        console.error('📍 위치 데이터 파싱 실패:', parseError)
-        console.error('📍 원본 데이터:', event.data)
-      }
-    })
-    
-    // 모든 이벤트 수신 (디버깅용)
-    locationEventSource.value.addEventListener('message', (event) => {
-      console.log('📍 일반 메시지 이벤트 수신:', event.data)
-    })
-    
-    // 모든 이벤트 수신 (디버깅용)
-    locationEventSource.value.onmessage = (event) => {
-      console.log('📍 onmessage 이벤트 수신:', event.data)
-    }
-    
-    // 위치 SSE 연결 성공
-    locationEventSource.value.onopen = () => {
-      console.log('📍 위치 SSE 연결 성공! readyState:', locationEventSource.value.readyState)
-    }
-    
-    // 위치 SSE 연결 에러
-    locationEventSource.value.onerror = (error) => {
-      console.error('📍 위치 SSE 연결 에러:', error)
-      console.error('📍 EventSource 상태:', locationEventSource.value.readyState)
-      console.error('📍 EventSource URL:', locationEventSource.value.url)
-    }
-    
-    console.log('📍 위치 정보 SSE 연결 완료')
-    
-  } catch (err) {
-    console.error('📍 위치 추적 시작 실패:', err.message)
-  }
+  console.log('📍 위치 추적 중지됨 (마커 및 픽업존 제거)')
 }
 
-// 스트리밍 시작
+// 위치 추적은 이제 통합 SSE 스트림에서 처리됩니다
+
+// 스트리밍 전용 SSE 시작 (위치 정보는 수신하지 않음)
 const startStreaming = async () => {
   try {
     isLoading.value = true
     error.value = null
     
-    // 스트리밍용 SSE 연결 생성
+    // 스트리밍 시작 전에 기존 위치 SSE 중지
+    console.log('📍 스트리밍 시작 전에 기존 위치 SSE 중지')
+    stopLocationSSE()
+    
+    // 스트리밍 전용 SSE 연결 생성 (위치 정보는 수신하지 않음)
     const sseUrl = `${API_BASE_URL}/api/v1/streaming/subscribe/${robotId.value}`
+    console.log('🚀 스트리밍 전용 SSE 연결 시작:', sseUrl)
     eventSource.value = new EventSource(sseUrl)
     
     // 연결 타임아웃 설정 (10초 후 연결 실패로 처리)
@@ -504,24 +447,82 @@ const startStreaming = async () => {
       isConnected.value = true
       isLoading.value = false
       error.value = null
+      
+      // SSE 연결 성공 시 10분 카운트다운 시작
+      if (!isCountdownStarted.value) {
+        startCountdownFromSSE()
+        console.log('✅ 스트리밍 SSE 연결 성공으로 카운트다운 시작!')
+      }
     }
 
     // SSE 메시지 수신
     eventSource.value.onmessage = (event) => {
+      console.log('📨 SSE 기본 메시지 수신:', event.data)
       // 기본 메시지 처리 (필요시에만)
     }
 
-    // robotStreamingImage 이벤트 수신
+    // 모든 이벤트 수신 (디버깅용)
+    eventSource.value.addEventListener('message', (event) => {
+      console.log('📨 SSE message 이벤트 수신:', event.data)
+    })
+    
+    // 모든 이벤트 타입 로깅 (디버깅용)
+    eventSource.value.addEventListener('open', (event) => {
+      console.log('🔓 SSE open 이벤트:', event.type)
+    })
+    
+    eventSource.value.addEventListener('error', (event) => {
+      console.log('❌ SSE error 이벤트:', event.type)
+    })
+    
+    // 모든 이벤트 리스너 등록 (디버깅용)
+    console.log('🔍 모든 SSE 이벤트 리스너 등록 완료')
+    console.log('🔍 현재 등록된 이벤트 타입: robotStreamingImage, message, open, error')
+
+    eventSource.value.addEventListener('robotLocation', (event) => {
+      try {
+        console.log('🔍 robotLocation 이벤트 수신:', event.data)
+        const data = JSON.parse(event.data)
+        console.log('🔍 robotLocation 이벤트 데이터:', data)
+        robotPosition.value = {
+          latitude: data.latitude,
+          longitude: data.longitude
+        }
+      }
+      catch(err) {
+        console.error('❌ robotStreamingImage 이벤트 수신 실패:', err.message)
+        console.error('❌ 에러 상세:', err)
+        console.error('❌ 에러 스택:', err.stack)
+        error.value = '메시지 처리에 실패했습니다: ' + err.message
+        isLoading.value = false
+      } 
+    })
+
+    
+    // robotStreamingImage 이벤트 수신 (실시간 스트리밍)
     eventSource.value.addEventListener('robotStreamingImage', (event) => {
       try {
+        console.log('🖼️ robotStreamingImage 이벤트 수신됨!')
+        console.log('🖼️ 이벤트 타입:', event.type)
+        console.log('🖼️ 이벤트 데이터 길이:', event.data.length)
+        console.log('🖼️ 이벤트 데이터 시작 부분:', event.data.substring(0, 100))
+        console.log('🖼️ 이벤트 데이터 끝 부분:', event.data.substring(Math.max(0, event.data.length - 100)))
+        
         // Base64 이미지 데이터 처리 (image/jpg;base64, 형식)
         if (event.data.startsWith('image/jpg;base64,') || event.data.startsWith('image/jpeg;base64,')) {
+          console.log('✅ Base64 이미지 데이터 감지됨!')
+          console.log('✅ 이미지 헤더:', event.data.substring(0, event.data.indexOf(',') + 1))
+          
           // Base64 데이터 추출 (헤더 제거)
           const base64Data = event.data.replace(/^image\/[^;]+;base64,/, '')
+          console.log('✅ Base64 데이터 길이:', base64Data.length)
+          console.log('✅ Base64 데이터 시작 부분:', base64Data.substring(0, 50))
           
           try {
             // Base64 디코딩
             const byteCharacters = atob(base64Data)
+            console.log('✅ Base64 디코딩 성공, 바이트 수:', byteCharacters.length)
+            
             const byteNumbers = new Array(byteCharacters.length)
             for (let i = 0; i < byteCharacters.length; i++) {
               byteNumbers[i] = byteCharacters.charCodeAt(i)
@@ -530,31 +531,38 @@ const startStreaming = async () => {
             
             // JPEG Blob 생성
             const blob = new Blob([byteArray], { type: 'image/jpeg' })
+            console.log('✅ Blob 생성 성공, 크기:', blob.size, '바이트')
             
             // 이전 이미지 URL 해제
             if (currentImage.value) {
               URL.revokeObjectURL(currentImage.value)
+              console.log('🔄 이전 이미지 URL 해제됨')
             }
             
             // 새 이미지 URL 생성
             const imageUrl = URL.createObjectURL(blob)
+            console.log('✅ 새 이미지 URL 생성됨:', imageUrl)
             
             // 이미지 설정
             currentImage.value = imageUrl
+            console.log('✅ currentImage 설정 완료')
             
             // 상태 업데이트
             lastUpdateTime.value = new Date().toLocaleTimeString('ko-KR')
             isConnected.value = true
             isLoading.value = false
             error.value = null
+            console.log('✅ 상태 업데이트 완료')
             
-            // 첫 번째 위치 데이터를 받았을 때만 카운트다운 시작 (한 번만)
+            // 첫 번째 이미지를 받았을 때만 카운트다운 시작 (한 번만)
             if (!isCountdownStarted.value) {
               startCountdownFromSSE()
+              console.log('✅ 스트리밍 이미지 수신으로 카운트다운 시작!')
             }
             
           } catch (decodeError) {
-            console.error('이미지 디코딩 실패:', decodeError.message)
+            console.error('❌ 이미지 디코딩 실패:', decodeError.message)
+            console.error('❌ 디코딩 에러 상세:', decodeError)
             error.value = '이미지 디코딩에 실패했습니다: ' + decodeError.message
             isLoading.value = false
           }
@@ -562,15 +570,19 @@ const startStreaming = async () => {
         }
         
         // JSON 파싱 시도 (기존 로직)
+        console.log('🔄 JSON 파싱 시도...')
         let data
         try {
           data = JSON.parse(event.data)
+          console.log('✅ JSON 파싱 성공:', data)
         } catch (parseError) {
+          console.log('⚠️ JSON 파싱 실패, 일반 텍스트로 처리:', parseError.message)
           // 일반 텍스트인 경우 기본 처리
           data = { type: 'text', content: event.data }
         }
         
         if (data.type === 'image') {
+          console.log('✅ JSON에서 image 타입 감지됨')
           // Base64 이미지 데이터를 Blob으로 변환
           const byteCharacters = atob(data.image)
           const byteNumbers = new Array(byteCharacters.length)
@@ -593,16 +605,25 @@ const startStreaming = async () => {
           isConnected.value = true
         }
       } catch (err) {
-        console.error('메시지 처리 실패:', err.message)
+        console.error('❌ robotStreamingImage 메시지 처리 실패:', err.message)
+        console.error('❌ 에러 상세:', err)
+        console.error('❌ 에러 스택:', err.stack)
         error.value = '메시지 처리에 실패했습니다: ' + err.message
         isLoading.value = false
       }
     })
+
+    // robotLocation 이벤트 수신은 LocationSettingScreen에서 처리됩니다
+    // 여기서는 스트리밍 이미지만 처리
+
     
     // SSE 연결 에러
     eventSource.value.onerror = (error) => {
       clearTimeout(connectionTimeout)
-      console.error('스트리밍 SSE 연결 에러')
+      console.error('❌ 스트리밍 SSE 연결 에러 발생!')
+      console.error('❌ 에러 객체:', error)
+      console.error('❌ EventSource 상태:', eventSource.value?.readyState)
+      console.error('❌ EventSource URL:', eventSource.value?.url)
       isConnected.value = false
       isLoading.value = false
       error.value = '스트리밍 SSE 연결에 실패했습니다.'
@@ -751,6 +772,17 @@ const initDeliveryMap = () => {
     
     console.log('배달 지도 초기화 완료')
     
+    // 지도 초기화 완료 후, useAppState에 로봇 위치가 있으면 마커 표시
+    if (robotPosition.value && robotPosition.value.latitude && robotPosition.value.longitude) {
+      console.log('🎯 지도 초기화 완료 후 로봇 마커 표시 시도')
+      setTimeout(() => {
+        updateRobotMarker()
+        console.log('✅ 지도 초기화 완료 후 로봇 마커 표시 완료')
+      }, 200)
+    } else {
+      console.log('📍 지도 초기화 완료, 아직 로봇 위치 정보 없음')
+    }
+    
     // 배달 시작 (타임라인 시작) - startDelivery 함수가 정의되지 않아 주석 처리
     // startDelivery()
     
@@ -779,10 +811,88 @@ onMounted(() => {
   // 카카오맵 API 로드 확인 후 초기화
   checkAndInitMap()
   
-  // 위치 추적 시작 (robotId가 있을 때만)
-  if (robotId.value && robotId.value !== '') {
-    startLocationTracking()
+  // 위치 추적은 이제 통합 SSE 스트림에서 처리됩니다
+  console.log('🔍 onMounted에서 robotId 확인...')
+  console.log('🔍 robotId.value:', robotId.value)
+  
+  // useAppState에서 로봇 위치 정보 확인
+  console.log('🔍 useAppState robotPosition 확인:', robotPosition.value)
+  
+  // 07_LocationSettingScreen에서 받은 로봇 위치가 있으면 마커 표시
+  if (robotPosition.value && robotPosition.value.latitude && robotPosition.value.longitude) {
+    console.log('✅ 07_LocationSettingScreen에서 받은 로봇 위치 정보 발견!')
+    console.log('✅ 위도:', robotPosition.value.latitude, '경도:', robotPosition.value.longitude)
+    
+    // 지도 초기화 완료 후 로봇 마커 표시
+    setTimeout(() => {
+      if (window.deliveryMap) {
+        updateRobotMarker()
+        console.log('✅ onMounted에서 로봇 마커 표시 완료')
+      } else {
+        console.log('📍 지도가 아직 초기화되지 않음, checkAndInitMap 완료 후 마커 표시 예정')
+      }
+    }, 1000)
+  } else {
+    console.log('📍 아직 로봇 위치 정보가 없음 (위치 동의 버튼 클릭 후 SSE 연결 대기 중)')
   }
+  
+  // 07_LocationSettingScreen에서 시작한 SSE 상태 확인
+  console.log('🔍 locationEventSource 상태 확인:', locationEventSource.value)
+  console.log('🔍 locationEventSource readyState:', locationEventSource.value?.readyState)
+  
+  if (locationEventSource.value) {
+    console.log('✅ 07_LocationSettingScreen에서 시작한 SSE가 연결되어 있음')
+    console.log('✅ robotLocation 이벤트 리스너는 이미 등록되어 있음 (07_LocationSettingScreen에서)')
+  } else {
+    console.log('📍 07_LocationSettingScreen에서 SSE가 아직 시작되지 않음')
+    console.log('📍 locationEventSource가 null입니다. SSE 연결을 확인해주세요.')
+    
+    // 위치 SSE 안전망: 없으면 여기서 시작
+    if (robotId.value) {
+      console.log('🛡️ SSE 안전망: 08에서 위치 SSE 재연결 시도')
+      startLocationSSE(robotId.value)
+    } else {
+      console.log('⚠️ robotId가 없어서 SSE 안전망 실행 불가')
+    }
+  }
+  
+  // robotPosition 변경 감시 (07_LocationSettingScreen에서 SSE로 받은 위치 정보)
+  watch(robotPosition, (newPosition, oldPosition) => {
+    console.log('🔍 robotPosition watch 트리거됨')
+    console.log('🔍 newPosition:', newPosition)
+    console.log('🔍 oldPosition:', oldPosition)
+    console.log('🔍 newPosition.latitude:', newPosition?.latitude)
+    console.log('🔍 newPosition.longitude:', newPosition?.longitude)
+    
+    if (newPosition && newPosition.latitude && newPosition.longitude) {
+      console.log('🎯 robotPosition 변경 감지됨!')
+      console.log('🎯 이전 위치:', oldPosition)
+      console.log('🎯 새로운 위치:', newPosition)
+      console.log('🔍 window.deliveryMap 존재 여부:', !!window.deliveryMap)
+      
+      // 지도에 로봇 마커 업데이트
+      if (window.deliveryMap) {
+        console.log('🎯 updateRobotMarker 함수 호출 시도')
+        updateRobotMarker()
+        console.log('✅ 로봇 마커 업데이트 완료')
+        
+        // 첫 번째 위치를 받았을 때 픽업존 설정
+        if (!isPickupZoneSet.value) {
+          console.log('🎯 createPickupZone 함수 호출 시도')
+          createPickupZone(newPosition.latitude, newPosition.longitude)
+          isPickupZoneSet.value = true
+          console.log('✅ 픽업존 위치 설정 완료:', newPosition)
+        }
+      } else {
+        console.log('📍 지도가 아직 초기화되지 않음, 나중에 마커 표시 예정')
+      }
+    } else {
+      console.log('⚠️ robotPosition이 유효하지 않음')
+      console.log('⚠️ newPosition:', newPosition)
+      console.log('⚠️ latitude:', newPosition?.latitude)
+      console.log('⚠️ longitude:', newPosition?.longitude)
+    }
+  }, { deep: true })
 
   // 백엔드 SSE 위치 데이터로부터 카운트다운 시작 (자동 시작 안함)
   // startDeliveryCountdown()
