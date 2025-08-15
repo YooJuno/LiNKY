@@ -478,7 +478,7 @@ const processPhotoAsync = async (base64Image) => {
     // API 요청 (apiFunctions.uploadFile 사용)
   
 
-    const result = await uploadFile(formData)
+    const result = await apiFunctions.uploadFile(formData)
     console.log('사진 API 응답:', result.data)
     console.log('사진 업로드 성공!')
 
