@@ -1,14 +1,14 @@
 import axios from 'axios'
 
-// API 설정 파일 - 상대 경로 사용 (nginx 프록시로 처리)
+// API 설정 파일 - IP 주소 직접 사용
 const API_CONFIG = {
   // 개발 환경
   development: {
-    baseURL: 'http://218.49.207.198'
+    baseURL: 'http://218.49.207.198:8080'
   },
-  // 프로덕션 환경 - 상대 경로 사용
+  // 프로덕션 환경 - IP 주소 직접 사용
   production: {
-    baseURL: '/api'
+    baseURL: 'http://218.49.207.198:8080'
   }
 }
 
