@@ -121,7 +121,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useAppState } from '../composables/useAppState'
-import { api, uploadFile } from '../config/api'
+import { api, apiFunctions, uploadFile } from '../config/api'
 
 const { goToCameraCapture, goToLocationSetting, capturedImage } = useAppState()
 
@@ -233,7 +233,7 @@ const sendImageToBackend = async (base64Image, fileName) => {
     formData.append('fileCategory', 'FACE') // 얼굴 사진
     formData.append('file', blob, fileName)
     
-    const result = await uploadFile(formData)
+    const result = await apiFunctions.uploadFile(formData)
     console.log('앨범 이미지 전송 성공:', result.data)
     
   } catch (error) {
