@@ -4,11 +4,11 @@ import axios from 'axios'
 const API_CONFIG = {
   // 개발 환경
   development: {
-    baseURL: 'http://localhost:8080'
+    baseURL: 'http://218.49.207.198'
   },
   // 프로덕션 환경
   production: {
-    baseURL: 'https://i13c102.p.ssafy.io'
+    baseURL: 'http://218.49.207.198'
   }
 }
 
