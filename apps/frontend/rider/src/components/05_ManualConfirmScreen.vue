@@ -24,6 +24,7 @@
 <script setup>
 import { useAppState } from '../composables/useAppState'
 import { onMounted } from 'vue'
+import { api } from '../config/api'
 
 const { goToLocationRequest, goToScanOption, setProgressPercent } = useAppState()
 
@@ -57,25 +58,13 @@ const handleNext = () => {
   console.log('다음 버튼 클릭됨 - handleNext 시작')
   
   // API 호출은 하되 기다리지 않음 (백그라운드에서 실행, 자동스캔과 동일)
-  fetch('/api/v1/orders/create', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      robotId: getRobotId(),
-      code: props.orderNumber,
-      tel: props.safeNumber
-    })
-  })
-  .then(response => {
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`)
-    }
-    return response.json()
+  api.createOrder({
+    robotId: getRobotId(),
+    code: props.orderNumber,
+    tel: props.safeNumber
   })
   .then(result => {
-    console.log('주문정보 API 응답:', result)
+    console.log('주문정보 API 응답:', result.data)
   })
   .catch(error => {
     console.error('주문정보 API 호출 실패:', error)

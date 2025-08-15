@@ -50,6 +50,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useAppState } from '../composables/useAppState'
+import { api } from '../config/api'
 
 const { goToLoadingModal, goToScanConfirmModal, receiptData, sendMessageToCustomer, robotId, setProgressPercent } = useAppState()
 
@@ -374,26 +375,10 @@ const processImageAsync = async (base64Image) => {
 
     console.log('API 요청 시작...')
     
-    // API 호출 (5초 타임아웃 설정)
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 5000)
+    // API 호출 (axios 사용, 타임아웃은 axios에서 자동 처리)
+    const response = await api.processOCR(base64Image)
     
-    const response = await fetch('/api/v1/orders/ocr', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(requestData),
-      signal: controller.signal
-    })
-    
-    clearTimeout(timeoutId)
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`)
-    }
-    
-    const result = await response.json()
+    const result = response.data
     console.log('API 응답:', result)
     
     // 응답 데이터 저장

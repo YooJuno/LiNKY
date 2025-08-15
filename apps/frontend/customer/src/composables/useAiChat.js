@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { api } from '../config/api'
 
 export const useAiChat = () => {
   const isLoading = ref(false)
@@ -9,28 +10,16 @@ export const useAiChat = () => {
     error.value = null
 
     try {
-      const response = await fetch(`/api/v1/ai/chat`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          message: message
-        })
-      })
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
+      const response = await api.sendAiMessage(message)
+      
+      const data = response.data
+      
+      // API 응답 구조에 따라 조정
+      if (data.result === 'success' && data.data) {
+        return data.data
+      } else {
+        throw new Error('AI 응답을 받지 못했습니다.')
       }
-
-             const data = await response.json()
-       
-       // API 응답 구조에 따라 조정
-       if (data.result === 'success' && data.data) {
-         return data.data
-       } else {
-         throw new Error('AI 응답을 받지 못했습니다.')
-       }
     } catch (err) {
       console.error('AI 채팅 API 호출 실패:', err)
       error.value = err.message
