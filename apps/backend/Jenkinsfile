@@ -16,7 +16,7 @@ pipeline {
         stage('릴리즈파일 체크아웃') {
             agent any
             steps {
-                git branch: 'feature/deploy',
+                git branch: 'develop',
                     credentialsId: "${GIT_CREDENTIALS}",
                     url: "${GITLAB_URL}"
 
@@ -65,7 +65,7 @@ pipeline {
         stage('배포 매니페스트 업데이트') {
             agent any
             steps {
-                git branch: 'feature/deploy',
+                git branch: 'develop',
                     credentialsId: "${GIT_CREDENTIALS}",
                     url: "${GITLAB_URL}"
 
@@ -83,7 +83,7 @@ pipeline {
                         git add apps/backend/k8s/app/deployment.yaml
                         git commit -m "Update backend image to ${DOCKER_IMAGE}:${IMAGE_TAG}" || true
                         git remote set-url origin https://${GIT_USER}:${GIT_TOKEN}@lab.ssafy.com/s13-webmobile3-sub1/S13P11C102.git
-                        git push origin feature/deploy
+                        git push origin develop
                         """
                     }
                 }
