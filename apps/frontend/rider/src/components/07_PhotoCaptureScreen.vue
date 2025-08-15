@@ -389,7 +389,7 @@ const processPhotoAsync = async (base64Image) => {
 
     console.log('사진 API 요청 시작...', { orderCode })
 
-    // API 요청 (uploadFile 함수 직접 사용)
+    // API 요청 (uploadFile 함수 직접 사용 - 영수증과 동일한 패턴)
     const result = await uploadFile(formData)
     console.log('사진 API 응답:', result.data)
 
