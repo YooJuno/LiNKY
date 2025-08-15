@@ -16,9 +16,12 @@ from cv_bridge import CvBridge
 import paho.mqtt.client as mqtt
 import cv2
 
-MQTT_HOST = '192.168.100.83'
-# MQTT_HOST = '211.195.135.168'
-MQTT_PORT = 1883
+import os
+from dotenv import load_dotenv
+load_dotenv()
+
+MQTT_HOST = os.getenv("MQTT_HOST")
+MQTT_PORT = int(os.getenv("MQTT_PORT"))
 
 SERVER_ID = "0"
 ROBOT_ID  = "1"
@@ -30,7 +33,7 @@ class MQTTBridgeNode(Node):
     def __init__(self):
         super().__init__('mqtt_bridge_node')
 
-        self.streaming_fps      = 1.0
+        self.streaming_fps      = 20.0
         self.jpeg_quality       = 80
         self.max_width          = 320
         self.desired_encoding   = "mono8"
@@ -214,7 +217,7 @@ class MQTTBridgeNode(Node):
             b64_raw = base64.b64encode(buf.tobytes()).decode('ascii')
             payload = {
                 "robotId": int(ROBOT_ID),
-                "image": f"data:image/jpeg;base64,{b64_raw}"
+                "image": b64_raw
             }
 
             self.mqtt_client.publish(

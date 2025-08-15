@@ -5,6 +5,7 @@ from rclpy.node import Node
 from geometry_msgs.msg import Point
 from nav_msgs.msg import Odometry
 
+
 # --------- 캘리브레이션 대응점 (SLAM <-> GPS 평면) ----------
 # [ [SLAM_X, SLAM_Y], [GPS_LAT, GPS_LON] ]
 PAIRS = [
@@ -14,21 +15,27 @@ PAIRS = [
     [[34.0, 15.0],   [34.0, 15.0]],
 ]
 
+
 class PoseConverterMini(Node):
     def __init__(self):
         super().__init__('pose_converter_mini')
 
-        # 유사변환 파라미터
+        # --------- 파라미터 ---------
+        self.publish_hz = 1.0
+        self.publish_period_ns = int(1e9 / max(self.publish_hz, 1e-6))
+        self._last_pub = self.get_clock().now()  # 바로 첫 프레임부터 내보내고 싶으면 (now - period)로 설정
+
+        # --------- 유사변환 파라미터 ---------
         self.calibrated = False
         self.s = 1.0
         self.R = np.eye(2)
         self.t = np.zeros(2)
         self.Rt = np.eye(2)
 
-        # 캘리브레이션
+        # --------- 캘리브레이션 ---------
         self._calibrate_from_pairs()
 
-        # Pub/Sub
+        # --------- Pub/Sub ---------
         self.pub_gps = self.create_publisher(Point, '/gps_ll_out', 10)   # x=lat, y=lon (평면)
         self.pub_xy  = self.create_publisher(Point, '/pose_xy_out', 10)  # x,y in SLAM
 
@@ -39,17 +46,26 @@ class PoseConverterMini(Node):
 
     # ---------- Calibration ----------
     def _calibrate_from_pairs(self):
-        if len(PAIRS) < 2:
-            self.get_logger().error('Need at least 2 point pairs for similarity fit.')
-            return
-        X = np.array([slam for slam, _ in PAIRS], dtype=float)  # SLAM
-        Y = np.array([gps  for _, gps in PAIRS], dtype=float)   # GPS-like
-        self.s, self.R, self.t = self._fit_similarity(X, Y)
-        self.Rt = self.R.T
-        self.calibrated = True
-        self.get_logger().info(
-            f'Calibrated: s={self.s:.6f}, R=\n{self.R}\n t={self.t}'
-        )
+        try:
+            if len(PAIRS) < 2:
+                self.get_logger().error('Need at least 2 point pairs for similarity fit.')
+                return
+            X = np.array([slam for slam, _ in PAIRS], dtype=float)  # SLAM
+            Y = np.array([gps  for _, gps in PAIRS], dtype=float)   # GPS-like
+
+            # 동일점/선형 종속 방지
+            if np.linalg.matrix_rank(X - X.mean(0)) < 2 or np.linalg.matrix_rank(Y - Y.mean(0)) < 2:
+                self.get_logger().error('Degenerate PAIRS (rank<2). Provide non-collinear points.')
+                return
+
+            self.s, self.R, self.t = self._fit_similarity(X, Y)
+            self.Rt = self.R.T
+            self.calibrated = True
+            self.get_logger().info(
+                f'Calibrated: s={self.s:.6f}, R=\n{self.R}\n t={self.t}'
+            )
+        except Exception as e:
+            self.get_logger().error(f'Calibration failed: {e}')
 
     @staticmethod
     def _fit_similarity(X: np.ndarray, Y: np.ndarray):
@@ -71,6 +87,11 @@ class PoseConverterMini(Node):
         """SLAM (x,y) -> GPS 평면 (lat,lon)"""
         if not self.calibrated:
             return
+
+        now = self.get_clock().now()
+        if (now - self._last_pub).nanoseconds < self.publish_period_ns:
+            return
+
         px = float(msg.pose.pose.position.x)
         py = float(msg.pose.pose.position.y)
         p = np.array([px, py], dtype=float)
@@ -78,29 +99,35 @@ class PoseConverterMini(Node):
         g = self.s * (self.R @ p) + self.t  # -> GPS 평면
 
         out = Point()
-        out.x = float(g[0])  # lat-like
-        out.y = float(g[1])  # lon-like
+        
+        # out.x = float(g[0])  # lat-like
+        # out.y = float(g[1])  # lon-like
+        out.x = 35.180582
+        out.y = 126.803120
+
         out.z = msg.pose.pose.position.z
         self.pub_gps.publish(out)
 
-        # 레이트 제한이 필요하면 아래를 대신 사용:
-        # now = self.get_clock().now()
-        # if (now - self._last_pub).nanoseconds >= int(1e9 / PUBLISH_HZ):
-        #     self.pub_gps.publish(out); self._last_pub = now
+        self._last_pub = now  # 레이트 리미트 갱신
 
     def on_gps(self, msg: Point):
         """GPS 평면 (lat,lon) -> SLAM (x,y)"""
         if not self.calibrated:
             return
-        g = np.array([float(msg.x), float(msg.y)], dtype=float)
 
+        g = np.array([float(msg.x), float(msg.y)], dtype=float)
         p = self.Rt @ ((g - self.t) / max(self.s, 1e-12))  # -> SLAM
 
         out = Point()
-        out.x = float(p[0])
-        out.y = float(p[1])
+        
+        # out.x = float(p[0])
+        # out.y = float(p[1])
+        out.x = 0.0
+        out.y = 0.0
+        
         out.z = msg.z
         self.pub_xy.publish(out)
+
 
 def main(args=None):
     rclpy.init(args=args)
@@ -112,6 +139,7 @@ def main(args=None):
     finally:
         node.destroy_node()
         rclpy.shutdown()
+
 
 if __name__ == '__main__':
     main()

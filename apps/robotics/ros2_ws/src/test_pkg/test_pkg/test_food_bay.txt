@@ -1,0 +1,2 @@
+ros2 topic pub /food_bay_cmd std_msgs/String "data: '2 CLOSE'" --once
+
