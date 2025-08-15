@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 // API 설정 - https IP 주소 직접 사용
-export const api = axios.create({
+export const apiClient = axios.create({
   baseURL: 'https://218.49.207.198',
   withCredentials: false,
   timeout: 10000,
@@ -11,7 +11,7 @@ export const api = axios.create({
 })
 
 // 모든 요청 URL에서 http://218.49.. 를 https로 강제
-api.interceptors.request.use((config) => {
+apiClient.interceptors.request.use((config) => {
   const fix = (u) => u?.replace(/^http:\/\/218\.49\.207\.198(?::8080)?/i, 'https://218.49.207.198')
   if (config.baseURL) config.baseURL = fix(config.baseURL)
   if (typeof config.url === 'string') config.url = fix(config.url)
@@ -37,20 +37,20 @@ export const API_ENDPOINTS = {
 }
 
 // API 함수들
-export const apiFunctions = {
+export const api = {
   // OCR 처리
   processOCR: (imageData) => {
-    return api.post(API_ENDPOINTS.OCR, { image: imageData })
+    return apiClient.post(API_ENDPOINTS.OCR, { image: imageData })
   },
 
   // 주문 생성
   createOrder: (orderData) => {
-    return api.post(API_ENDPOINTS.ORDER_CREATE, orderData)
+    return apiClient.post(API_ENDPOINTS.ORDER_CREATE, orderData)
   },
 
   // 파일 업로드
   uploadFile: (formData) => {
-    return api.post(API_ENDPOINTS.FILE_UPLOAD, formData, {
+    return apiClient.post(API_ENDPOINTS.FILE_UPLOAD, formData, {
       headers: {
         'Content-Type': 'multipart/form-data'
       }
@@ -59,6 +59,5 @@ export const apiFunctions = {
 }
 
 // 기존 코드와의 호환성을 위한 export
-export const apiClient = api
 export const getApiBaseUrl = () => 'https://218.49.207.198'
 export const getApiUrl = (endpoint) => `https://218.49.207.198${endpoint}`
