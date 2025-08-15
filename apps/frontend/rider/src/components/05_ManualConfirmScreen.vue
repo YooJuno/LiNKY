@@ -22,9 +22,9 @@
 </template>
 
 <script setup>
+import { ref, onMounted, computed } from 'vue'
 import { useAppState } from '../composables/useAppState'
-import { onMounted } from 'vue'
-import { api } from '../config/api'
+import { api, createOrder } from '../config/api'
 
 const { goToLocationRequest, goToScanOption, setProgressPercent } = useAppState()
 
@@ -54,21 +54,24 @@ onMounted(() => {
   setProgressPercent(60) // Set progress to 60% on this screen
 })
 
+// 주문 생성 함수
+const createOrderFunction = async () => {
+  try {
+    const result = await createOrder({
+      // 주문 데이터
+    })
+    console.log('주문 생성 성공:', result)
+    
+  } catch (error) {
+    console.error('주문 생성 실패:', error)
+  }
+}
+
 const handleNext = () => {
   console.log('다음 버튼 클릭됨 - handleNext 시작')
   
   // API 호출은 하되 기다리지 않음 (백그라운드에서 실행, 자동스캔과 동일)
-  api.createOrder({
-    robotId: getRobotId(),
-    code: props.orderNumber,
-    tel: props.safeNumber
-  })
-  .then(result => {
-    console.log('주문정보 API 응답:', result.data)
-  })
-  .catch(error => {
-    console.error('주문정보 API 호출 실패:', error)
-  })
+  createOrderFunction()
   
   console.log('다음 화면으로 이동 시작')
   // API 호출 결과와 관계없이 바로 다음 화면으로 이동
