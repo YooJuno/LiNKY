@@ -1,8 +1,8 @@
 import axios from 'axios'
 
-// API 설정 - https IP 주소 직접 사용
-export const api = axios.create({
-  baseURL: 'https://218.49.207.198',
+// API 설정 - http IP 주소 직접 사용
+export const apiClient = axios.create({
+  baseURL: 'http://218.49.207.198',
   withCredentials: false,
   timeout: 10000,
   headers: {
@@ -10,11 +10,21 @@ export const api = axios.create({
   }
 })
 
-// 모든 요청 URL에서 http://218.49.. 를 https로 강제
-api.interceptors.request.use((config) => {
-  const fix = (u) => u?.replace(/^http:\/\/218.49\.207\.198(?::8080)?/i, 'https://218.49.207.198')
+// 모든 요청 URL에서 https://218.49.. 를 http로 강제
+apiClient.interceptors.request.use((config) => {
+  const fix = (u) => u?.replace(/^https:\/\/218\.49\.207\.198(?::8080)?/i, 'http://218.49.207.198')
   if (config.baseURL) config.baseURL = fix(config.baseURL)
   if (typeof config.url === 'string') config.url = fix(config.url)
+  
+  // 추가: 최종 URL도 강제로 HTTP로 변환
+  if (config.url && config.url.startsWith('https://218.49.207.198')) {
+    config.url = config.url.replace('https://', 'http://')
+  }
+  
+  // 디버깅: 실제 요청 URL 로그
+  console.log('인터셉터 적용 후 URL:', config.url)
+  console.log('인터셉터 적용 후 baseURL:', config.baseURL)
+  
   return config
 })
 
@@ -33,12 +43,12 @@ export const API_ENDPOINTS = {
 export const apiFunctions = {
   // AI 채팅
   sendAiMessage: (message) => {
-    return api.post(API_ENDPOINTS.AI_CHAT, { message })
+    return apiClient.post(API_ENDPOINTS.AI_CHAT, { message })
   },
 
   // 파일 업로드
   uploadFile: (formData) => {
-    return api.post(API_ENDPOINTS.FILE_UPLOAD, formData, {
+    return apiClient.post(API_ENDPOINTS.FILE_UPLOAD, formData, {
       headers: {
         'Content-Type': 'multipart/form-data'
       }
@@ -47,21 +57,20 @@ export const apiFunctions = {
 
   // 주문 위치 설정
   setOrderLocation: (orderId, locationData) => {
-    return api.post(`${API_ENDPOINTS.ORDER_LOCATION}/${orderId}/location`, locationData)
+    return apiClient.post(`${API_ENDPOINTS.ORDER_LOCATION}/${orderId}/location`, locationData)
   },
 
   // 스트리밍 테스트
   testStreaming: () => {
-    return api.get(API_ENDPOINTS.STREAMING_TEST)
+    return apiClient.get(API_ENDPOINTS.STREAMING_TEST)
   },
 
   // 리뷰 조회
   getReviews: () => {
-    return api.get(API_ENDPOINTS.REVIEWS)
+    return apiClient.get(API_ENDPOINTS.REVIEWS)
   }
 }
 
 // 기존 코드와의 호환성을 위한 export
-export const apiClient = api
-export const getApiBaseUrl = () => 'https://218.49.207.198'
-export const getApiUrl = (endpoint) => `https://218.49.207.198${endpoint}`
+export const getApiBaseUrl = () => 'http://218.49.207.198'
+export const getApiUrl = (endpoint) => `http://218.49.207.198${endpoint}`
