@@ -61,6 +61,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useAppState } from '../composables/useAppState'
+import { api } from '../config/api'
 
 const selectedRating = ref(5)
 const selectedOptions = ref([])
@@ -164,27 +165,11 @@ const submitSurvey = async () => {
     console.log('주문번호:', orderCode)
     console.log('API 요청 URL:', '/api/v1/reviews')
 
-    const response = await fetch('/api/v1/reviews', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(reviewData)
-    })
+    const response = await api.submitReview(reviewData)
 
-    console.log('응답 상태:', response.status)
-    console.log('응답 헤더:', response.headers)
-
-    if (response.ok) {
-      const responseData = await response.json()
-      console.log('평가 제출 성공!', responseData)
-      alert('평가가 성공적으로 제출되었습니다!')
-      window.close()
-    } else {
-      const errorText = await response.text()
-      console.error('평가 제출 실패:', response.status, errorText)
-      alert(`평가 제출에 실패했습니다. (${response.status}) 다시 시도해주세요.`)
-    }
+    console.log('평가 제출 성공!', response.data)
+    alert('평가가 성공적으로 제출되었습니다!')
+    window.close()
   } catch (error) {
     console.error('평가 제출 중 오류 발생:', error)
     console.error('오류 상세:', error.message)

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { getApiUrl, API_ENDPOINTS } from '../config/api'
 
 // 전역 상태 변수들
 const capturedImage = ref('')
@@ -154,7 +155,7 @@ export const useAppState = () => {
     }
 
     try {
-      const url = `/api/v1/streaming/subscribe/${robotId}`
+      const url = getApiUrl(`${API_ENDPOINTS.STREAMING}/${robotId}`)
       console.log('📍 useAppState: 위치 SSE 연결 시작:', url)
       
       const es = new EventSource(url)

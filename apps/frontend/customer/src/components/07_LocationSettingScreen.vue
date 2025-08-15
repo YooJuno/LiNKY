@@ -29,6 +29,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useAppState, parseUrlParameters } from '../composables/useAppState'
+import { api } from '../config/api'
 
 const { goToDeliveryTracking, deliveryLocation, deliveryAddress, capturedImage, robotPosition, locationEventSource, startLocationSSE } = useAppState()
 
@@ -197,33 +198,17 @@ const confirmLocation = async () => {
   console.log('백그라운드에서 주문번호:', currentOrderId)
   console.log('백그라운드에서 로봇 ID:', currentRobotId)
   
-  fetch(`/api/v1/orders/${currentOrderId}/location`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
+  try {
+    const result = await api.setOrderLocation(currentOrderId, {
       orderId: parseInt(currentOrderId), 
       robotId: parseInt(currentRobotId), // 실제 로봇 ID 사용
       customerLatitude: currentLocation.value.latitude,
       customerLongitude: currentLocation.value.longitude
     })
-  })
-  .then(response => {
-    if (response.ok) {
-      return response.json()
-    } else {
-      console.error('위치 정보 전송 실패:', response.status)
-    }
-  })
-  .then(result => {
-    if (result) {
-      console.log('백그라운드 위치 정보 전송 성공:', result)
-    }
-  })
-  .catch(error => {
+    console.log('백그라운드 위치 정보 전송 성공:', result.data)
+  } catch (error) {
     console.error('백그라운드 위치 정보 전송 오류:', error)
-  })
+  }
 }
 
 const getCurrentLocation = () => {

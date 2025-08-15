@@ -64,6 +64,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useAppState } from '../composables/useAppState'
+import { api } from '../config/api'
 
 const { goToComplete, orderData, receiptData } = useAppState()
 
@@ -388,19 +389,9 @@ const processPhotoAsync = async (base64Image) => {
 
     console.log('사진 API 요청 시작...', { orderCode })
 
-    // fetch 요청
-    const response = await fetch('/api/v1/files', {
-      method: 'POST',
-      body: formData
-  
-    })
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`)
-    }
-
-    const result = await response.json()
-    console.log('사진 API 응답:', result)
+    // API 요청 (axios 사용)
+    const result = await api.uploadFile(formData)
+    console.log('사진 API 응답:', result.data)
 
   } catch (error) {
     console.error('사진 API 호출 실패:', error)

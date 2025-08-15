@@ -130,6 +130,7 @@
 import { onMounted, ref, onUnmounted, computed, watch } from 'vue'
 import { useAppState } from '../composables/useAppState'
 import DeliveryCompleteModal from './09_DeliveryCompleteModal.vue'
+import { api } from '../config/api'
 
 const { openFoodCompartment, deliveryLocation, deliveryAddress, capturedImage, robotId, sectionNum, orderCode, robotPosition, locationEventSource, startLocationSSE, stopLocationSSE } = useAppState()
 const showDeliveryCompleteModal = ref(false)
@@ -251,10 +252,7 @@ const checkBackendConnection = async () => {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 3000)
     
-    const response = await fetch('/api/v1/streaming/subscribe/test', { 
-      method: 'HEAD', // HEAD 요청으로 연결만 확인
-      signal: controller.signal
-    })
+    const response = await api.testStreaming()
     
     clearTimeout(timeoutId)
     return true // 연결 시도가 성공하면 true

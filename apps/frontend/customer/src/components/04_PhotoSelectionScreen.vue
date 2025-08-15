@@ -121,6 +121,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useAppState } from '../composables/useAppState'
+import { api } from '../config/api'
 
 const { goToCameraCapture, goToLocationSetting, capturedImage } = useAppState()
 
@@ -232,18 +233,8 @@ const sendImageToBackend = async (base64Image, fileName) => {
     formData.append('fileCategory', 'FACE') // 얼굴 사진
     formData.append('file', blob, fileName)
     
-    const response = await fetch('/api/v1/files', {
-      method: 'POST',
-      body: formData
-    })
-    
-    if (response.ok) {
-      const result = await response.json()
-      console.log('앨범 이미지 전송 성공:', result)
-    } else {
-      console.error('앨범 이미지 전송 실패:', response.status)
-      // 에러를 throw하지 않고 로그만 출력
-    }
+    const result = await api.uploadFile(formData)
+    console.log('앨범 이미지 전송 성공:', result.data)
     
   } catch (error) {
     console.error('백엔드 전송 오류:', error)
