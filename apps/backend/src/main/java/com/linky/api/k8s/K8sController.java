@@ -25,4 +25,10 @@ public class K8sController {
         log.info("Liveness Application");
         return ResponseEntity.ok().build();
     }
+
+    @GetMapping("/api/v1/hello")
+    public ResponseEntity<Object> hello() {
+        log.info("hello world!");
+        return ResponseEntity.ok("hello world!");
+    }
 }
