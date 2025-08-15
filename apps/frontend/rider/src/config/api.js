@@ -44,3 +44,6 @@ export const apiFunctions = {
 export const apiClient = api
 export const getApiBaseUrl = () => '/api'
 export const getApiUrl = (endpoint) => `/api${endpoint}`
+
+// 함수들을 직접 export (컴포넌트 호환성)
+export const { processOCR, createOrder, uploadFile } = apiFunctions
