@@ -30,7 +30,7 @@
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useAppState, parseUrlParameters } from '../composables/useAppState'
 
-const { goToDeliveryTracking, deliveryLocation, deliveryAddress, capturedImage } = useAppState()
+const { goToDeliveryTracking, deliveryLocation, deliveryAddress, capturedImage, robotPosition, locationEventSource, startLocationSSE } = useAppState()
 
 // useAppState에서 URL 파라미터 값 가져오기
 const { orderCode, robotId, orderId, sectionNum } = useAppState()
@@ -61,6 +61,9 @@ const marker = ref(null)
 const customOverlay = ref(null)
 const capturedFaceImage = ref('') // 촬영된 얼굴 이미지
 
+// SSE 연결 관련
+const robotMarker = ref(null) // 로봇 마커
+
 // URL에서 파라미터 가져오기
 const getOrderId = () => {
   // orderId가 없으면 에러
@@ -70,6 +73,81 @@ const getOrderId = () => {
   }
   
   return orderId.value
+}
+
+// 로봇 위치 정보 SSE 연결 시작
+const startRobotLocationTracking = () => {
+  console.log('🚀 startRobotLocationTracking 함수 시작')
+  console.log('🔍 robotId.value 확인:', robotId.value)
+  
+  if (!robotId.value || robotId.value === '') {
+    console.warn('❌ robotId가 없어서 로봇 위치 추적을 시작할 수 없습니다.')
+    console.warn('❌ robotId.value:', robotId.value)
+    return
+  }
+  
+  try {
+    console.log('🚀 로봇 위치 추적 SSE 연결 시작...')
+    console.log('📍 robotId:', robotId.value)
+    
+    // useAppState의 startLocationSSE 사용
+    startLocationSSE(robotId.value)
+    
+    console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료')
+    
+  } catch (err) {
+    console.error('📍 로봇 위치 추적 시작 실패:', err.message)
+  }
+}
+
+// 지도에 로봇 마커 업데이트
+const updateRobotMarkerOnMap = () => {
+  if (!map.value || !robotPosition.value.latitude || !robotPosition.value.longitude) {
+    return
+  }
+  
+  try {
+    const newPosition = new window.kakao.maps.LatLng(
+      robotPosition.value.latitude, 
+      robotPosition.value.longitude
+    )
+    
+    // 기존 로봇 마커가 있으면 제거
+    if (robotMarker.value) {
+      robotMarker.value.setMap(null)
+    }
+    
+    // 새 로봇 마커 생성
+    robotMarker.value = new window.kakao.maps.Marker({
+      position: newPosition,
+      map: map.value,
+      title: 'LiNKY 로봇',
+      image: new window.kakao.maps.MarkerImage(
+        'https://via.placeholder.com/40x40/7C3AED/FFFFFF?text=🤖',
+        new window.kakao.maps.Size(40, 40)
+      )
+    })
+    
+    console.log('✅ 로봇 마커 업데이트 완료:', robotPosition.value)
+    
+  } catch (error) {
+    console.error('❌ 로봇 마커 업데이트 실패:', error)
+  }
+}
+
+// SSE 연결 중지
+const stopRobotLocationTracking = () => {
+  if (locationEventSource.value) {
+    locationEventSource.value.close()
+    locationEventSource.value = null
+  }
+  
+  if (robotMarker.value) {
+    robotMarker.value.setMap(null)
+    robotMarker.value = null
+  }
+  
+  console.log('📍 로봇 위치 추적 중지됨')
 }
 
 const confirmLocation = async () => {
@@ -83,6 +161,24 @@ const confirmLocation = async () => {
   
   console.log('useAppState에 저장된 위치:', deliveryLocation.value)
   console.log('useAppState에 저장된 주소:', deliveryAddress.value)
+  
+  // 위치 동의 버튼 클릭 시 로봇 위치 추적 SSE 시작
+  console.log('🚀 위치 동의 버튼 클릭, 로봇 위치 추적 SSE 시작')
+  console.log('🔍 startRobotLocationTracking 호출 전 locationEventSource:', locationEventSource.value)
+  console.log('🔍 robotId.value 확인:', robotId.value)
+  console.log('🔍 robotId.value 타입:', typeof robotId.value)
+  
+  startRobotLocationTracking()
+  
+  console.log('🔍 startRobotLocationTracking 호출 후 locationEventSource:', locationEventSource.value)
+  console.log('🔍 useAppState robotPosition:', robotPosition.value)
+  
+  // SSE 연결 상태 확인
+  if (locationEventSource.value) {
+    console.log('✅ SSE 연결 성공! readyState:', locationEventSource.value.readyState)
+  } else {
+    console.error('❌ SSE 연결 실패! locationEventSource가 null입니다.')
+  }
   
   // 즉시 다음 화면으로 이동 (백엔드 전송 기다리지 않음)
   console.log('즉시 배송진행 화면으로 이동')
@@ -100,12 +196,6 @@ const confirmLocation = async () => {
   
   console.log('백그라운드에서 주문번호:', currentOrderId)
   console.log('백그라운드에서 로봇 ID:', currentRobotId)
-  console.log('전송할 위치 정보:', {
-    orderId: parseInt(currentOrderId),
-    robotId: parseInt(currentRobotId),
-    customerLatitude: currentLocation.value?.latitude,
-    customerLongitude: currentLocation.value?.longitude
-  })
   
   fetch(`/api/v1/orders/${currentOrderId}/location`, {
     method: 'PATCH',
@@ -124,11 +214,6 @@ const confirmLocation = async () => {
       return response.json()
     } else {
       console.error('위치 정보 전송 실패:', response.status)
-      // 400 에러의 상세 내용 확인
-      return response.text().then(text => {
-        console.error('에러 응답 내용:', text)
-        throw new Error(`HTTP ${response.status}: ${text}`)
-      })
     }
   })
   .then(result => {
@@ -284,6 +369,11 @@ watch(() => capturedImage.value, (newImage) => {
 }, { immediate: true })
 
 onMounted(async () => {
+  // URL 파라미터 파싱 및 useAppState에 저장
+  console.log('LocationSetting onMounted - URL 파라미터 파싱 시작')
+  const parsedParams = parseUrlParameters()
+  console.log('LocationSetting onMounted - 파싱된 파라미터:', parsedParams)
+  
   // URL 파라미터 확인
   console.log('LocationSetting onMounted - 현재 URL:', window.location.href)
   console.log('LocationSetting onMounted - 검색 파라미터:', window.location.search)
@@ -305,23 +395,22 @@ onMounted(async () => {
   
   console.log('최종 capturedFaceImage:', capturedFaceImage.value ? '있음' : '없음')
   
-  // 테스트용 고정 위치 사용
+  // 현재 위치 가져오기
   try {
-    console.log('테스트용 고정 위치 사용...')
-    // 테스트용 고정 위치 사용
-    const testLocation = { latitude: 3.3674157, longitude: 0.1806214 }
-    currentLocation.value = testLocation
+    console.log('현재 위치 가져오기 시작...')
+    const location = await getCurrentLocation()
+    currentLocation.value = location
     
     // 주소 변환
-    const address = await getAddressFromCoords(testLocation.latitude, testLocation.longitude)
+    const address = await getAddressFromCoords(location.latitude, location.longitude)
     currentAddress.value = address
     
-    console.log('테스트 위치 및 주소 설정 완료:', testLocation, address)
+    console.log('현재 위치 및 주소 설정 완료:', location, address)
   } catch (error) {
-    console.error('테스트 위치 설정 실패:', error)
-    // 테스트용 고정 위치로 설정
-    currentLocation.value = { latitude: 3.3674157, longitude: 0.1806214 }
-    currentAddress.value = '테스트 위치 (3.3674157, 0.1806214)'
+    console.error('현재 위치 가져오기 실패:', error)
+    // 기본값으로 서울 시청 설정
+    currentLocation.value = { latitude: 37.5665, longitude: 126.9780 }
+    currentAddress.value = '종로구 동슬1길 4'
   }
 
   // 카카오맵 초기화 (모바일 대응)
@@ -330,21 +419,21 @@ onMounted(async () => {
       const container = document.getElementById('map')
       if (!container) return
       
-      // 테스트용 고정 위치 사용
-      const lat = currentLocation.value?.latitude || 3.3674157
-      const lng = currentLocation.value?.longitude || 0.1806214
+      // 현재 위치 또는 기본 위치 사용
+      const lat = currentLocation.value?.latitude || 37.5665
+      const lng = currentLocation.value?.longitude || 126.9780
       
       const options = {
         center: new window.kakao.maps.LatLng(lat, lng),
         level: 3
       }
       
-             try {
-         const mapInstance = new window.kakao.maps.Map(container, options)
-         map.value = mapInstance
-         
-                   // 드래그 가능한 마커 추가
-          const markerPosition = new window.kakao.maps.LatLng(lat, lng)
+      try {
+        const mapInstance = new window.kakao.maps.Map(container, options)
+        map.value = mapInstance
+        
+        // 드래그 가능한 마커 추가
+        const markerPosition = new window.kakao.maps.LatLng(lat, lng)
           
           // 커스텀 마커 HTML 생성 (핀 이미지 + 실제 얼굴 이미지 + LiNKY 텍스트)
           console.log('지도 초기화 시 capturedFaceImage:', capturedFaceImage.value ? '있음' : '없음')
@@ -510,6 +599,9 @@ onMounted(async () => {
          setTimeout(() => {
            container.style.background = 'transparent'
          }, 100)
+         
+         // 지도 초기화 완료 (SSE는 위치 동의 버튼 클릭 시 시작)
+         console.log('🎯 지도 초기화 완료')
         
       } catch (error) {
         console.error('카카오맵 초기화 실패:', error)
@@ -542,6 +634,18 @@ onMounted(async () => {
   window.addEventListener('focus', () => {
     setTimeout(initMap, 500)
   })
+})
+
+// 컴포넌트 언마운트 시 정리
+onUnmounted(() => {
+  // 08에서 계속 위치를 받아야 하므로 여기서는 SSE를 끊지 않는다.
+  console.log('📍 LocationSettingScreen 언마운트, SSE 연결 유지 (08에서 계속 사용)')
+  
+  // 이벤트 리스너 제거 (익명 함수는 제거할 수 없으므로 주석 처리)
+  // window.removeEventListener('kakao-maps-loaded', initMap)
+  // window.removeEventListener('focus', () => {
+  //   setTimeout(initMap, 500)
+  // })
 })
 </script>
 
