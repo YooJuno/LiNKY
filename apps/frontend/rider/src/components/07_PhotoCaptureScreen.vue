@@ -57,6 +57,11 @@
       <button class="capture-button" @click="handleCapture" :disabled="isCapturing">
         {{ isCapturing ? '촬영 중...' : '촬영' }}
       </button>
+      
+      <!-- 디버깅용 테스트 버튼 -->
+      <button class="test-button" @click="testImageUpload" style="margin-top: 10px;">
+        테스트 이미지 업로드
+      </button>
     </div>
   </div>
 </template>
@@ -64,6 +69,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useAppState } from '../composables/useAppState'
+import { api, apiFunctions } from '../config/api'
 import { api, uploadFile } from '../config/api'
 
 const { goToComplete, orderData, receiptData } = useAppState()
@@ -359,15 +365,74 @@ const handleCapture = async () => {
   }
 }
 
+// 테스트용 간단한 이미지 생성 (디버깅용)
+const createTestImage = () => {
+  const canvas = document.createElement('canvas')
+  canvas.width = 100
+  canvas.height = 100
+  const ctx = canvas.getContext('2d')
+  
+  // 간단한 테스트 이미지 그리기
+  ctx.fillStyle = '#ff0000'
+  ctx.fillRect(0, 0, 100, 100)
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '20px Arial'
+  ctx.fillText('TEST', 20, 50)
+  
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => {
+      resolve(blob)
+    }, 'image/jpeg', 0.8)
+  })
+}
+
+// 테스트 이미지 업로드 (디버깅용)
+const testImageUpload = async () => {
+  try {
+    console.log('테스트 이미지 업로드 시작...')
+    
+    const testBlob = await createTestImage()
+    console.log('테스트 이미지 생성 완료:', testBlob.size, 'bytes')
+    
+    const formData = new FormData()
+    formData.append('orderCode', 'TEST123')
+    formData.append('fileCategory', 'FOOD')
+    formData.append('file', testBlob, 'test.jpg')
+    
+    console.log('테스트 FormData 생성 완료')
+    
+    const result = await apiFunctions.uploadFile(formData)
+    console.log('테스트 업로드 성공:', result.data)
+    
+  } catch (error) {
+    console.error('테스트 업로드 실패:', error)
+  }
+}
+
 // 백그라운드에서 사진 처리
 const processPhotoAsync = async (base64Image) => {
   try {
     // 디버깅: 현재 데이터 상태 확인
     console.log('현재 receiptData:', receiptData.value)
     console.log('현재 orderData:', orderData.value)
+    console.log('apiFunctions 확인:', apiFunctions)
+    console.log('uploadFile 함수 확인:', apiFunctions?.uploadFile)
     
     // base64 → Blob 변환
     const blob = await (await fetch(`data:image/jpeg;base64,${base64Image}`)).blob()
+    console.log('Blob 생성 완료:', blob.size, 'bytes, type:', blob.type)
+    
+    // 파일 크기 검증 (10MB 제한)
+    const maxFileSize = 10 * 1024 * 1024 // 10MB
+    if (blob.size > maxFileSize) {
+      console.error('파일이 너무 큽니다:', blob.size, 'bytes (최대:', maxFileSize, 'bytes)')
+      return
+    }
+    
+    if (blob.size === 0) {
+      console.error('파일 크기가 0입니다')
+      return
+    }
 
     // FormData 생성
     const formData = new FormData()
@@ -383,18 +448,79 @@ const processPhotoAsync = async (base64Image) => {
       return
     }
     
+    // 주문번호 형식 검증 (20자 이하)
+    if (orderCode.length > 20) {
+      console.error('주문번호가 너무 깁니다:', orderCode.length, '자 (최대: 20자)')
+      return
+    }
+    
     formData.append('orderCode', orderCode)
     formData.append('fileCategory', 'FOOD') // 또는 FACE
     formData.append('file', blob, 'photo.jpg')
 
-    console.log('사진 API 요청 시작...', { orderCode })
+    // FormData 내용 확인
+    console.log('FormData 내용:')
+    for (let [key, value] of formData.entries()) {
+      if (key === 'file') {
+        console.log(`${key}:`, value.name, value.size, value.type)
+      } else {
+        console.log(`${key}:`, value)
+      }
+    }
 
-    // API 요청 (uploadFile 함수 직접 사용 - 영수증과 동일한 패턴)
+    console.log('사진 API 요청 시작...', { 
+      orderCode, 
+      fileCategory: 'FOOD',
+      fileSize: blob.size,
+      fileType: blob.type,
+      endpoint: '/api/v1/files'
+    })
+
+    // API 요청 (apiFunctions.uploadFile 사용)
+  
+
     const result = await uploadFile(formData)
     console.log('사진 API 응답:', result.data)
+    console.log('사진 업로드 성공!')
 
   } catch (error) {
     console.error('사진 API 호출 실패:', error)
+    console.error('에러 상세 정보:', {
+      name: error.name,
+      message: error.message,
+      response: error.response,
+      status: error.response?.status,
+      data: error.response?.data
+    })
+    
+    // 네트워크 에러인지 확인
+    if (error.code === 'NETWORK_ERROR' || error.code === 'ERR_NETWORK') {
+      console.error('네트워크 에러 발생')
+    }
+    
+    // HTTP 상태 코드별 에러 처리
+    if (error.response) {
+      switch (error.response.status) {
+        case 400:
+          console.error('잘못된 요청 (400) - orderCode 또는 fileCategory 문제일 수 있음')
+          break
+        case 401:
+          console.error('인증 실패 (401)')
+          break
+        case 403:
+          console.error('권한 없음 (403)')
+          break
+        case 404:
+          console.error('API 엔드포인트를 찾을 수 없음 (404)')
+          break
+        case 500:
+          console.error('서버 내부 오류 (500)')
+          break
+        default:
+          console.error(`HTTP 에러: ${error.response.status}`)
+      }
+    }
+    
     // API 실패해도 이미 완료 화면으로 이동했으므로 추가 처리 불필요
   }
 }
@@ -743,6 +869,30 @@ onUnmounted(() => {
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
+}
+
+.test-button {
+  width: 100%;
+  height: 40px;
+  background: #10B981;
+  border: none;
+  border-radius: 12px;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+}
+
+.test-button:hover {
+  background: #059669;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.test-button:active {
+  transform: translateY(0);
 }
 
 /* 모바일 비율 최적화 */

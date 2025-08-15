@@ -34,7 +34,8 @@ export const apiFunctions = {
   uploadFile: (formData) => {
     return api.post(API_ENDPOINTS.FILE_UPLOAD, formData, {
       headers: {
-        'Content-Type': 'multipart/form-data'
+        // multipart/form-data 사용 시 Content-Type을 설정하지 않음
+        // 브라우저가 자동으로 boundary를 포함한 Content-Type을 설정
       }
     })
   }
