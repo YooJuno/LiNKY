@@ -3,6 +3,11 @@ spring:
     activate:
       on-profile: dev
 
+  mqtt:
+    broker-url: tcp://172.30.1.59:1883
+    client-id: linky-server1
+    topic: linky/robot
+
   logging:
     level:
       org.springframework.ai: DEBUG
@@ -17,11 +22,6 @@ spring:
       password: ${REDIS_PASSWORD}
       host: ${REDIS_HOST}
       port: ${REDIS_PORT}
-
-  mqtt:
-    broker-url: ${MOSQUITTO_URL}
-    client-id: ${MOSQUITTO_CLIENT_ID}
-    topic: ${MOSQUITTO_CLIENT_ID}
 
 ocr:
   server:
