@@ -154,7 +154,7 @@ import homerobotImage from '../assets/homerobot.png'
 const API_BASE_URL = '' // 상대 경로 사용하여 프록시 활용
 
 // 남은 시간/진행바 설정 (백엔드 SSE 위치 데이터로부터 시작)
-const totalCountdownSeconds = 600
+const totalCountdownSeconds = 30
 const remainingSeconds = ref(0)  // 0으로 시작 (백엔드 데이터 대기)
 const isCountdownStarted = ref(false)  // 카운트다운 시작 여부
 const initialProgressPercent = 51
@@ -521,6 +521,62 @@ const startStreaming = async () => {
           try {
             // Base64 디코딩
             const byteCharacters = atob(base64Data)
+            console.log('✅ Base64 디코딩 성공, 바이트 수:', byteCharacters.length)
+            
+            const byteNumbers = new Array(byteCharacters.length)
+            for (let i = 0; i < byteCharacters.length; i++) {
+              byteNumbers[i] = byteCharacters.charCodeAt(i)
+            }
+            const byteArray = new Uint8Array(byteNumbers)
+            
+            // JPEG Blob 생성
+            const blob = new Blob([byteArray], { type: 'image/jpeg' })
+            console.log('✅ Blob 생성 성공, 크기:', blob.size, '바이트')
+            
+            // 이전 이미지 URL 해제
+            if (currentImage.value) {
+              URL.revokeObjectURL(currentImage.value)
+              console.log('🔄 이전 이미지 URL 해제됨')
+            }
+            
+            // 새 이미지 URL 생성
+            const imageUrl = URL.createObjectURL(blob)
+            console.log('✅ 새 이미지 URL 생성됨:', imageUrl)
+            
+            // 이미지 설정
+            currentImage.value = imageUrl
+            console.log('✅ currentImage 설정 완료')
+            
+            // 상태 업데이트
+            lastUpdateTime.value = new Date().toLocaleTimeString('ko-KR')
+            isConnected.value = true
+            isLoading.value = false
+            error.value = null
+            console.log('✅ 상태 업데이트 완료')
+            
+            // 첫 번째 이미지를 받았을 때만 카운트다운 시작 (한 번만)
+            if (!isCountdownStarted.value) {
+              startCountdownFromSSE()
+              console.log('✅ 스트리밍 이미지 수신으로 카운트다운 시작!')
+            }
+            
+          } catch (decodeError) {
+            console.error('❌ 이미지 디코딩 실패:', decodeError.message)
+            console.error('❌ 디코딩 에러 상세:', decodeError)
+            error.value = '이미지 디코딩에 실패했습니다: ' + decodeError.message
+            isLoading.value = false
+          }
+          return
+        }
+        
+        // Base64 이미지 데이터 직접 처리 (JSON이 아닌 경우)
+        if (event.data.startsWith('/9j/') || event.data.startsWith('iVBORw0KGgo') || event.data.length > 1000) {
+          console.log('✅ Base64 이미지 데이터 직접 감지됨!')
+          console.log('✅ 데이터 길이:', event.data.length)
+          
+          try {
+            // Base64 디코딩
+            const byteCharacters = atob(event.data)
             console.log('✅ Base64 디코딩 성공, 바이트 수:', byteCharacters.length)
             
             const byteNumbers = new Array(byteCharacters.length)

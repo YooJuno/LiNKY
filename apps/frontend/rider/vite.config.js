@@ -15,7 +15,7 @@ export default defineConfig({
     allowedHosts: ['.ngrok-free.app'],
     proxy: {
       '/api': {
-        target: 'http://172.30.1.59:8080', // 백엔드 서버 IP
+        target: 'http://218.49.207.198:8080', // 백엔드 서버 IP
         changeOrigin: true,
         rewrite: (path) => path,
       },
