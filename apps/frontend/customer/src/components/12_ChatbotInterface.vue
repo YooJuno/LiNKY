@@ -175,6 +175,7 @@ const selectOption = async (option) => {
      // 스마트 답변이 없으면 AI API 호출
      try {
        const aiResponse = await sendAiMessage(`${option}에 대한 상담을 받고 싶습니다.`)
+       console.log('AI 응답 받음:', aiResponse)
        sendWebSocketMessage('bot', aiResponse)
      } catch (err) {
        console.error('AI 응답 실패:', err)
@@ -214,6 +215,7 @@ const selectOption = async (option) => {
     // 스마트 답변이 없으면 AI API 호출
     try {
       const aiResponse = await sendAiMessage(userQuestion)
+      console.log('AI 응답 받음:', aiResponse)
       sendWebSocketMessage('bot', aiResponse)
     } catch (err) {
       console.error('AI 응답 실패:', err)

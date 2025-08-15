@@ -4,11 +4,32 @@ import axios from 'axios'
 export const api = axios.create({
   baseURL: '/api',  // nginx가 내부적으로 백엔드로 프록시
   withCredentials: false,
-  timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json'
-  }
+  timeout: 30000,  // 타임아웃을 30초로 증가
 })
+
+// 요청 인터셉터 추가
+api.interceptors.request.use(
+  (config) => {
+    console.log('API 요청:', config.method?.toUpperCase(), config.url, config.data)
+    return config
+  },
+  (error) => {
+    console.error('API 요청 에러:', error)
+    return Promise.reject(error)
+  }
+)
+
+// 응답 인터셉터 추가
+api.interceptors.response.use(
+  (response) => {
+    console.log('API 응답:', response.status, response.config.url, response.data)
+    return response
+  },
+  (error) => {
+    console.error('API 응답 에러:', error.response?.status, error.response?.data, error.message)
+    return Promise.reject(error)
+  }
+)
 
 // API 엔드포인트들
 export const API_ENDPOINTS = {
@@ -32,7 +53,7 @@ export const apiFunctions = {
   uploadFile: (formData) => {
     return api.post(API_ENDPOINTS.FILE_UPLOAD, formData, {
       headers: {
-        'Content-Type': 'multipart/form-data'
+        // 'Content-Type': 'multipart/form-data'
       }
     })
   },
@@ -47,9 +68,9 @@ export const apiFunctions = {
     return api.get(API_ENDPOINTS.STREAMING_TEST)
   },
 
-  // 리뷰 조회
-  getReviews: () => {
-    return api.get(API_ENDPOINTS.REVIEWS)
+  // 리뷰 제출
+  submitReview: (reviewData) => {
+    return api.post(API_ENDPOINTS.REVIEWS, reviewData)
   }
 }
 
@@ -57,3 +78,6 @@ export const apiFunctions = {
 export const apiClient = api
 export const getApiBaseUrl = () => '/api'
 export const getApiUrl = (endpoint) => `/api${endpoint}`
+
+// 함수들을 직접 export (컴포넌트 호환성)
+export const { sendAiMessage, uploadFile, setOrderLocation, testStreaming, submitReview } = apiFunctions
