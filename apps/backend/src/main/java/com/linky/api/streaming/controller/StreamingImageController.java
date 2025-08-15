@@ -9,10 +9,7 @@ import org.springframework.stereotype.Controller;
 public class StreamingImageController {
 
     private final StreamingImageService streamingImageService;
-
     public void streamingImage(int robotId, String Image) {
         streamingImageService.streamingImage(robotId, Image);
-
     }
-
 }

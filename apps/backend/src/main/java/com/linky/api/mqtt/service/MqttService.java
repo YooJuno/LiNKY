@@ -13,6 +13,7 @@ import com.linky.api.robot.service.RobotService;
 import com.linky.api.streaming.controller.StreamingController;
 import com.linky.api.streaming.dto.StreamingImage;
 import com.linky.api.streaming.service.StreamingImageService;
+import com.linky.api.streaming.service.StreamingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.integration.annotation.ServiceActivator;
@@ -34,6 +35,7 @@ public class MqttService {
     private final MessageChannel mqttOutboundChannel;
     private final OrderService orderService;
     private final RobotService robotService;
+    private final StreamingService streamingService;
     private final StreamingImageService streamingImageService;
     private final ObjectMapper objectMapper;
 
@@ -69,8 +71,6 @@ public class MqttService {
 
     @ServiceActivator(inputChannel = "mqttInboundChannel")
     public void listenRobotMessage(Message<String> message) {
-        log.info("MQTT Message : {}", message);
-
         String topic = (String) message.getHeaders().get("mqtt_receivedTopic");
 
         if (topic == null) {
@@ -102,8 +102,8 @@ public class MqttService {
             switch (command) {
                 case "sendStreamingImage":
                     StreamingImage streamingImage = objectMapper.readValue(payload, StreamingImage.class);
-                    //StreamingController.broadcastImage(streamingImage.getRobotId(),  streamingImage.getImage());
-                    streamingImageService.streamingImage(streamingImage.getRobotId(), streamingImage.getImage());
+                    streamingService.broadcastImage(streamingImage.getRobotId(),  streamingImage.getImage());
+                    //streamingImageService.streamingImage(streamingImage.getRobotId(), streamingImage.getImage());
                     break;
                 case "updateRobotStatus":
                     UpdateRobotStatusDto updateRobotStatusDto = objectMapper.readValue(payload, UpdateRobotStatusDto.class);
@@ -115,6 +115,7 @@ public class MqttService {
                     break;
                 case "updateLocation": // Redis 저장과 함께 SSE로도 실시간 브로드캐스트
                     RobotLocationDto robotLocationDto = objectMapper.readValue(payload, RobotLocationDto.class);
+                    //streamingService.broadcastLocation(robotLocationDto.getRobotId(), robotLocationDto.getLatitude(), robotLocationDto.getLongitude());
                     robotService.saveLocationToRedis(robotLocationDto);
                     break;
             }

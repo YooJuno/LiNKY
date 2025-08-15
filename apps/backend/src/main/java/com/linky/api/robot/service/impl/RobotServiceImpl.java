@@ -14,6 +14,7 @@ import com.linky.api.robot.repository.jpa.RobotLocationHistoryRepository;
 import com.linky.api.robot.repository.mybatis.RobotRepository;
 import com.linky.api.robot.service.RobotService;
 import com.linky.api.streaming.controller.StreamingController;
+import com.linky.api.streaming.service.StreamingService;
 import com.linky.config.exception.enums.ApiExceptionEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +29,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.StreamSupport;
 
@@ -39,6 +41,7 @@ public class RobotServiceImpl implements RobotService {
     private final RobotRedisRepository robotRedisRepository;
     private final RobotRepository robotRepository;
     private final RobotLocationHistoryRepository locationHistoryRepository; // 추가
+    private final StreamingService streamingService;
     private final RobotMapper robotMapper;
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
@@ -303,6 +306,7 @@ public class RobotServiceImpl implements RobotService {
 
             // 2. PostgreSQL에 저장
             List<RobotLocationHistory> historyList = StreamSupport.stream(redisLocations.spliterator(), false)
+                    .filter(Objects::nonNull) // redisLocation null 방지
                     .map(redisLocation -> RobotLocationHistory.builder()
                             .robotId(redisLocation.getRobotId())
                             .latitude(redisLocation.getLatitude())
@@ -316,7 +320,7 @@ public class RobotServiceImpl implements RobotService {
                 log.info("위치 데이터 {}건 PostgreSQL에 저장 완료", historyList.size());
 
                 historyList.forEach(history -> {
-                    StreamingController.broadcastLocation(history.getRobotId(), history.getLatitude(), history.getLongitude());
+                    streamingService.broadcastLocation(history.getRobotId(), history.getLatitude(), history.getLongitude());
                 });
             }
 
