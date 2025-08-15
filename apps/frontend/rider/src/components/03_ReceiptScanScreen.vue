@@ -50,7 +50,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useAppState } from '../composables/useAppState'
-import { api } from '../config/api'
+import { api, processOCR } from '../config/api'
 
 const { goToLoadingModal, goToScanConfirmModal, receiptData, sendMessageToCustomer, robotId, setProgressPercent } = useAppState()
 
@@ -376,7 +376,7 @@ const processImageAsync = async (base64Image) => {
     console.log('API 요청 시작...')
     
     // API 호출 (axios 사용, 타임아웃은 axios에서 자동 처리)
-    const response = await api.processOCR(base64Image)
+    const response = await processOCR(base64Image)
     
     const result = response.data
     console.log('API 응답:', result)
