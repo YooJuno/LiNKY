@@ -1,8 +1,8 @@
 import axios from 'axios'
 
-// API 설정 - https IP 주소 직접 사용
+// API 설정 - http IP 주소 직접 사용
 export const apiClient = axios.create({
-  baseURL: 'https://218.49.207.198',
+  baseURL: 'http://218.49.207.198',
   withCredentials: false,
   timeout: 10000,
   headers: {
@@ -10,15 +10,15 @@ export const apiClient = axios.create({
   }
 })
 
-// 모든 요청 URL에서 http://218.49.. 를 https로 강제
+// 모든 요청 URL에서 https://218.49.. 를 http로 강제
 apiClient.interceptors.request.use((config) => {
-  const fix = (u) => u?.replace(/^http:\/\/218\.49\.207\.198(?::8080)?/i, 'https://218.49.207.198')
+  const fix = (u) => u?.replace(/^https:\/\/218\.49\.207\.198(?::8080)?/i, 'http://218.49.207.198')
   if (config.baseURL) config.baseURL = fix(config.baseURL)
   if (typeof config.url === 'string') config.url = fix(config.url)
   
-  // 추가: 최종 URL도 강제로 HTTPS로 변환
-  if (config.url && config.url.startsWith('http://218.49.207.198')) {
-    config.url = config.url.replace('http://', 'https://')
+  // 추가: 최종 URL도 강제로 HTTP로 변환
+  if (config.url && config.url.startsWith('https://218.49.207.198')) {
+    config.url = config.url.replace('https://', 'http://')
   }
   
   // 디버깅: 실제 요청 URL 로그
