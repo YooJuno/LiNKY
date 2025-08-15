@@ -121,9 +121,9 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useAppState } from '../composables/useAppState'
-import { api, apiFunctions, uploadFile } from '../config/api'
+import { api, uploadFile } from '../config/api'
 
-const { goToCameraCapture, goToLocationSetting, capturedImage } = useAppState()
+const { goToCameraCapture, goToLocationSetting, capturedImage, orderCode } = useAppState()
 
 const fileInput = ref(null)
 const showFaceRecognitionModal = ref(false)
@@ -229,11 +229,11 @@ const sendImageToBackend = async (base64Image, fileName) => {
     
     // FormData 생성
     const formData = new FormData()
-    formData.append('orderCode', 'example') // 실제 주문코드로 변경 필요
+    formData.append('orderCode', orderCode.value || 'unknown') // 실제 주문코드 사용
     formData.append('fileCategory', 'FACE') // 얼굴 사진
     formData.append('file', blob, fileName)
     
-    const result = await apiFunctions.uploadFile(formData)
+    const result = await uploadFile(formData)
     console.log('앨범 이미지 전송 성공:', result.data)
     
   } catch (error) {

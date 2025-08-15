@@ -61,7 +61,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useAppState } from '../composables/useAppState'
-import { api, apiFunctions, submitReview } from '../config/api'
+import { api, submitReview } from '../config/api'
 
 const selectedRating = ref(5)
 const selectedOptions = ref([])
@@ -162,7 +162,7 @@ const submitSurvey = async () => {
       content: additionalFeedback.value || null
     }
     
-    const response = await apiFunctions.submitReview(reviewData)
+    const response = await submitReview(reviewData)
     console.log('리뷰 제출 성공:', response)
     alert('평가가 성공적으로 제출되었습니다!')
     window.close()

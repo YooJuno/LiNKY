@@ -5,9 +5,6 @@ export const api = axios.create({
   baseURL: '/api',  // nginx가 내부적으로 백엔드로 프록시
   withCredentials: false,
   timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json'
-  }
 })
 
 // API 엔드포인트들

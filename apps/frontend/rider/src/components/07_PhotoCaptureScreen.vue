@@ -57,11 +57,6 @@
       <button class="capture-button" @click="handleCapture" :disabled="isCapturing">
         {{ isCapturing ? '촬영 중...' : '촬영' }}
       </button>
-      
-      <!-- 디버깅용 테스트 버튼 -->
-      <button class="test-button" @click="testImageUpload" style="margin-top: 10px;">
-        테스트 이미지 업로드
-      </button>
     </div>
   </div>
 </template>
@@ -69,7 +64,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useAppState } from '../composables/useAppState'
-import { api, apiFunctions, uploadFile } from '../config/api'
+import { api, uploadFile } from '../config/api'
 
 const { goToComplete, orderData, receiptData } = useAppState()
 
@@ -364,58 +359,13 @@ const handleCapture = async () => {
   }
 }
 
-// 테스트용 간단한 이미지 생성 (디버깅용)
-const createTestImage = () => {
-  const canvas = document.createElement('canvas')
-  canvas.width = 100
-  canvas.height = 100
-  const ctx = canvas.getContext('2d')
-  
-  // 간단한 테스트 이미지 그리기
-  ctx.fillStyle = '#ff0000'
-  ctx.fillRect(0, 0, 100, 100)
-  ctx.fillStyle = '#ffffff'
-  ctx.font = '20px Arial'
-  ctx.fillText('TEST', 20, 50)
-  
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => {
-      resolve(blob)
-    }, 'image/jpeg', 0.8)
-  })
-}
-
-// 테스트 이미지 업로드 (디버깅용)
-const testImageUpload = async () => {
-  try {
-    console.log('테스트 이미지 업로드 시작...')
-    
-    const testBlob = await createTestImage()
-    console.log('테스트 이미지 생성 완료:', testBlob.size, 'bytes')
-    
-    const formData = new FormData()
-    formData.append('orderCode', 'TEST123')
-    formData.append('fileCategory', 'FOOD')
-    formData.append('file', testBlob, 'test.jpg')
-    
-    console.log('테스트 FormData 생성 완료')
-    
-    const result = await apiFunctions.uploadFile(formData)
-    console.log('테스트 업로드 성공:', result.data)
-    
-  } catch (error) {
-    console.error('테스트 업로드 실패:', error)
-  }
-}
-
 // 백그라운드에서 사진 처리
 const processPhotoAsync = async (base64Image) => {
   try {
     // 디버깅: 현재 데이터 상태 확인
     console.log('현재 receiptData:', receiptData.value)
     console.log('현재 orderData:', orderData.value)
-    console.log('apiFunctions 확인:', apiFunctions)
-    console.log('uploadFile 함수 확인:', apiFunctions?.uploadFile)
+    console.log('uploadFile 타입:', typeof uploadFile)
     
     // base64 → Blob 변환
     const blob = await (await fetch(`data:image/jpeg;base64,${base64Image}`)).blob()
@@ -475,10 +425,8 @@ const processPhotoAsync = async (base64Image) => {
       endpoint: '/api/v1/files'
     })
 
-    // API 요청 (apiFunctions.uploadFile 사용)
   
-
-    const result = await apiFunctions.uploadFile(formData)
+    const result = await uploadFile(formData)
     console.log('사진 API 응답:', result.data)
     console.log('사진 업로드 성공!')
 
@@ -868,30 +816,6 @@ onUnmounted(() => {
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
-}
-
-.test-button {
-  width: 100%;
-  height: 40px;
-  background: #10B981;
-  border: none;
-  border-radius: 12px;
-  color: white;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
-}
-
-.test-button:hover {
-  background: #059669;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-}
-
-.test-button:active {
-  transform: translateY(0);
 }
 
 /* 모바일 비율 최적화 */
