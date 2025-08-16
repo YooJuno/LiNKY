@@ -60,10 +60,9 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useAppStore } from '../stores/appStore'
+import { useAppState } from '../composables/useAppState'
 import { api, submitReview } from '../config/api'
 
-const appStore = useAppStore()
 const selectedRating = ref(5)
 const selectedOptions = ref([])
 const additionalFeedback = ref('')
@@ -132,8 +131,25 @@ const toggleOption = (option) => {
 
 // URL에서 주문번호 가져오기
 const getOrderCode = () => {
-  console.log('스토어의 orderCode:', appStore.orderCode)
-  return appStore.orderCode
+  // Pinia 스토어에서 주문번호 가져오기
+  const { orderCode } = useAppState()
+  
+  console.log('스토어의 orderCode:', orderCode.value)
+  
+  if (orderCode.value) {
+    console.log('스토어에서 주문번호 가져옴:', orderCode.value)
+    return orderCode.value
+  }
+  
+  // 스토어에 없으면 URL에서 가져오기 (fallback)
+  const urlParams = new URLSearchParams(window.location.search)
+  const urlCode = urlParams.get('code')
+  console.log('URL 파라미터 code:', urlCode)
+  
+  // 테스트용 주문번호 설정
+  const finalCode = urlCode || '0DNCG3'
+  console.log('최종 주문번호:', finalCode)
+  return finalCode
 }
 
 // 리뷰 제출 함수

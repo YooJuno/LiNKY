@@ -7,7 +7,4 @@ const app = createApp(App)
 const pinia = createPinia()
 
 app.use(pinia)
-app.use(router)
-
-// 앱 마운트
-app.mount('#app')
+app.use(router).mount('#app')

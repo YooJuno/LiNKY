@@ -1,11 +1,9 @@
 <script setup>
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAppStore } from './stores/appStore'
 import FaceRecognitionModal from './components/06_FaceRecognitionModal.vue'
 
 const route = useRoute()
-const appStore = useAppStore()
 
 // 모달 상태 관리
 const showFaceRecognitionModal = ref(false)
@@ -79,11 +77,11 @@ console.log('App.vue에서 전역 함수 등록 완료')
 console.log('window.openFaceRecognitionModal:', typeof window.openFaceRecognitionModal)
 console.log('window.openFaceRecognitionModal 함수 내용:', window.openFaceRecognitionModal.toString())
 
+// onMounted에서도 전역 함수 등록 확인
+import { onMounted } from 'vue'
+
 onMounted(() => {
   console.log('App.vue 마운트됨 - 전역 함수 재등록')
-  
-  // 스토어 초기화 (URL 파라미터 파싱)
-  appStore.initializeStore()
   
   // 전역 함수 재등록
   window.openFaceRecognitionModal = openFaceRecognitionModal
@@ -102,6 +100,8 @@ onMounted(() => {
   console.log('전역 함수 및 상태 재등록 완료')
   console.log('window.openFaceRecognitionModal 재확인:', typeof window.openFaceRecognitionModal)
   console.log('window.showFaceRecognitionModal 재확인:', typeof window.showFaceRecognitionModal)
+  
+
 })
 </script>
 
