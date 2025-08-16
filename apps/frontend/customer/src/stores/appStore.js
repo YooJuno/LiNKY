@@ -24,7 +24,7 @@ export const useAppStore = defineStore('app', () => {
   }
   
   // 위치 전용 SSE 관련
-  let locationEventSource = null
+  const locationEventSource = ref(null)
 
   // 네비게이션 함수들
   const goToWelcome = () => {
@@ -198,7 +198,7 @@ export const useAppStore = defineStore('app', () => {
 
   // 위치 전용 SSE 시작 함수
   const startLocationSSE = (robotId) => {
-    if (!robotId || locationEventSource) {
+    if (!robotId || locationEventSource.value) {
       console.log('📍 useAppStore: SSE 시작 조건 불충족 또는 이미 연결됨')
       return
     }
@@ -208,7 +208,7 @@ export const useAppStore = defineStore('app', () => {
       console.log('📍 useAppStore: 위치 SSE 연결 시작:', url)
       
       const es = new EventSource(url)
-      locationEventSource = es
+      locationEventSource.value = es
 
       es.addEventListener('robotLocation', (event) => {
         try {
@@ -239,9 +239,9 @@ export const useAppStore = defineStore('app', () => {
 
   // 위치 전용 SSE 중지 함수
   const stopLocationSSE = () => {
-    if (locationEventSource) {
-      locationEventSource.close()
-      locationEventSource = null
+    if (locationEventSource.value) {
+      locationEventSource.value.close()
+      locationEventSource.value = null
       console.log('📍 useAppStore: 위치 전용 SSE 연결 중지됨')
     }
   }
@@ -256,6 +256,7 @@ export const useAppStore = defineStore('app', () => {
     orderId,
     sectionNum,
     robotPosition,
+    locationEventSource,
     
     // 함수들
     initializeStore,

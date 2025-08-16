@@ -87,9 +87,9 @@ const startRobotLocationTracking = () => {
     
     // SSE 연결 상태 확인 (잠시 대기 후)
     setTimeout(() => {
-      if (appStore.locationEventSource) {
-        console.log('✅ SSE 연결 성공! locationEventSource:', appStore.locationEventSource)
-        console.log('✅ SSE readyState:', appStore.locationEventSource.readyState)
+      if (appStore.locationEventSource?.value) {
+        console.log('✅ SSE 연결 성공! locationEventSource:', appStore.locationEventSource.value)
+        console.log('✅ SSE readyState:', appStore.locationEventSource.value.readyState)
       } else {
         console.warn('⚠️ SSE 연결 실패 - locationEventSource가 null입니다')
         console.warn('⚠️ 로컬 테스트 중이라면 백엔드 서버가 실행되지 않았을 수 있습니다')
@@ -142,9 +142,9 @@ const updateRobotMarkerOnMap = () => {
 
 // SSE 연결 중지
 const stopRobotLocationTracking = () => {
-  if (appStore.locationEventSource) {
-    appStore.locationEventSource.close()
-    appStore.locationEventSource = null
+  if (appStore.locationEventSource?.value) {
+    appStore.locationEventSource.value.close()
+    appStore.locationEventSource.value = null
   }
   
   if (robotMarker.value) {
@@ -169,18 +169,18 @@ const confirmLocation = async () => {
   
   // 위치 동의 버튼 클릭 시 로봇 위치 추적 SSE 시작
   console.log('🚀 위치 동의 버튼 클릭, 로봇 위치 추적 SSE 시작')
-  console.log('🔍 startRobotLocationTracking 호출 전 locationEventSource:', appStore.locationEventSource)
+  console.log('🔍 startRobotLocationTracking 호출 전 locationEventSource:', appStore.locationEventSource?.value)
   console.log('🔍 robotId 확인:', appStore.robotId)
   console.log('🔍 robotId 타입:', typeof appStore.robotId)
   
   startRobotLocationTracking()
   
-  console.log('🔍 startRobotLocationTracking 호출 후 locationEventSource:', appStore.locationEventSource)
+  console.log('🔍 startRobotLocationTracking 호출 후 locationEventSource:', appStore.locationEventSource?.value)
   console.log('🔍 useAppStore robotPosition:', appStore.robotPosition)
   
   // SSE 연결 상태 확인
-  if (appStore.locationEventSource) {
-    console.log('✅ SSE 연결 성공! readyState:', appStore.locationEventSource.readyState)
+  if (appStore.locationEventSource?.value) {
+    console.log('✅ SSE 연결 성공! readyState:', appStore.locationEventSource.value.readyState)
   } else {
     console.error('❌ SSE 연결 실패! locationEventSource가 null입니다.')
   }
