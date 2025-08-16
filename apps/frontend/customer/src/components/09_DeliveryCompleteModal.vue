@@ -21,9 +21,11 @@
 
 <script setup>
 import { onMounted } from 'vue'
-import { useAppState } from '../composables/useAppState'
+import { ref } from 'vue'
+import { useAppStore } from '../stores/appStore'
 
-const { goToFoodCompartment } = useAppState()
+const appStore = useAppStore()
+const { goToFoodCompartment } = appStore
 
 const closeModal = () => {
   // 모달 닫기 로직 (필요시 구현)

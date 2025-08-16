@@ -27,32 +27,23 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
-import { useAppState, parseUrlParameters } from '../composables/useAppState'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { useAppStore } from '../stores/appStore'
 import { api, setOrderLocation } from '../config/api'
 
-const { goToDeliveryTracking, deliveryLocation, deliveryAddress, capturedImage, robotPosition, locationEventSource, startLocationSSE } = useAppState()
+const appStore = useAppStore()
+const { 
+  goToDeliveryTracking, 
+  startLocationSSE,
+  parseUrlParameters
+} = appStore
 
-// useAppState에서 URL 파라미터 값 가져오기
-const { orderCode, robotId, orderId, sectionNum } = useAppState()
-
-// URL 파라미터 파싱 함수 (백업용)
-const getUrlParameters = () => {
-  const searchParams = new URLSearchParams(window.location.search)
-  return {
-    orderId: searchParams.get('orderId') || '',
-    robotId: searchParams.get('robotId') || '',
-    code: searchParams.get('code') || '',
-    sectionNum: searchParams.get('sectionNum') || ''
-  }
-}
-
-// useAppState에서 저장된 값 사용
-console.log('LocationSetting useAppState 값:', { 
-  orderCode: orderCode.value, 
-  robotId: robotId.value, 
-  orderId: orderId.value, 
-  sectionNum: sectionNum.value 
+// useAppStore에서 저장된 값 사용
+console.log('LocationSetting useAppStore 값:', {
+  orderCode: appStore.orderCode,
+  robotId: appStore.robotId,
+  orderId: appStore.orderId,
+  sectionNum: appStore.sectionNum
 })
 
 const currentLocation = ref(null)
@@ -68,49 +59,62 @@ const robotMarker = ref(null) // 로봇 마커
 // URL에서 파라미터 가져오기
 const getOrderId = () => {
   // orderId가 없으면 에러
-  if (!orderId.value) {
-    console.error('orderId가 useAppState에 없습니다')
-    throw new Error('orderId가 useAppState에 없습니다')
+  if (!appStore.orderId) {
+    console.error('orderId가 useAppStore에 없습니다')
+    throw new Error('orderId가 useAppStore에 없습니다')
   }
   
-  return orderId.value
+  return appStore.orderId
 }
 
 // 로봇 위치 정보 SSE 연결 시작
 const startRobotLocationTracking = () => {
   console.log('🚀 startRobotLocationTracking 함수 시작')
-  console.log('🔍 robotId.value 확인:', robotId.value)
+  console.log('🔍 robotId 확인:', appStore.robotId)
   
-  if (!robotId.value || robotId.value === '') {
+  if (!appStore.robotId || appStore.robotId === '') {
     console.warn('❌ robotId가 없어서 로봇 위치 추적을 시작할 수 없습니다.')
-    console.warn('❌ robotId.value:', robotId.value)
+    console.warn('❌ robotId:', appStore.robotId)
     return
   }
   
   try {
     console.log('🚀 로봇 위치 추적 SSE 연결 시작...')
-    console.log('📍 robotId:', robotId.value)
+    console.log('📍 robotId:', appStore.robotId)
     
-    // useAppState의 startLocationSSE 사용
-    startLocationSSE(robotId.value)
+    // useAppStore의 startLocationSSE 사용
+    startLocationSSE(appStore.robotId)
+    
+    // SSE 연결 상태 확인 (잠시 대기 후)
+    setTimeout(() => {
+      if (appStore.locationEventSource) {
+        console.log('✅ SSE 연결 성공! locationEventSource:', appStore.locationEventSource)
+        console.log('✅ SSE readyState:', appStore.locationEventSource.readyState)
+      } else {
+        console.warn('⚠️ SSE 연결 실패 - locationEventSource가 null입니다')
+        console.warn('⚠️ 로컬 테스트 중이라면 백엔드 서버가 실행되지 않았을 수 있습니다')
+        console.warn('⚠️ 실제 배포 환경에서는 정상적으로 작동할 것입니다')
+      }
+    }, 1000)
     
     console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료')
     
   } catch (err) {
     console.error('📍 로봇 위치 추적 시작 실패:', err.message)
+    console.error('📍 에러 상세:', err)
   }
 }
 
 // 지도에 로봇 마커 업데이트
 const updateRobotMarkerOnMap = () => {
-  if (!map.value || !robotPosition.value.latitude || !robotPosition.value.longitude) {
+  if (!map.value || !appStore.robotPosition.latitude || !appStore.robotPosition.longitude) {
     return
   }
   
   try {
     const newPosition = new window.kakao.maps.LatLng(
-      robotPosition.value.latitude, 
-      robotPosition.value.longitude
+      appStore.robotPosition.latitude, 
+      appStore.robotPosition.longitude
     )
     
     // 기존 로봇 마커가 있으면 제거
@@ -129,7 +133,7 @@ const updateRobotMarkerOnMap = () => {
       )
     })
     
-    console.log('✅ 로봇 마커 업데이트 완료:', robotPosition.value)
+    console.log('✅ 로봇 마커 업데이트 완료:', appStore.robotPosition)
     
   } catch (error) {
     console.error('❌ 로봇 마커 업데이트 실패:', error)
@@ -138,9 +142,9 @@ const updateRobotMarkerOnMap = () => {
 
 // SSE 연결 중지
 const stopRobotLocationTracking = () => {
-  if (locationEventSource.value) {
-    locationEventSource.value.close()
-    locationEventSource.value = null
+  if (appStore.locationEventSource) {
+    appStore.locationEventSource.close()
+    appStore.locationEventSource = null
   }
   
   if (robotMarker.value) {
@@ -156,27 +160,27 @@ const confirmLocation = async () => {
   console.log('현재 위치:', currentLocation.value)
   console.log('현재 주소:', currentAddress.value) 
   
-  // useAppState에 위치 정보 저장
-  deliveryLocation.value = currentLocation.value
-  deliveryAddress.value = currentAddress.value
+  // useAppStore에 위치 정보 저장
+  appStore.deliveryLocation = currentLocation.value
+  appStore.deliveryAddress = currentAddress.value
   
-  console.log('useAppState에 저장된 위치:', deliveryLocation.value)
-  console.log('useAppState에 저장된 주소:', deliveryAddress.value)
+  console.log('useAppStore에 저장된 위치:', appStore.deliveryLocation)
+  console.log('useAppStore에 저장된 주소:', appStore.deliveryAddress)
   
   // 위치 동의 버튼 클릭 시 로봇 위치 추적 SSE 시작
   console.log('🚀 위치 동의 버튼 클릭, 로봇 위치 추적 SSE 시작')
-  console.log('🔍 startRobotLocationTracking 호출 전 locationEventSource:', locationEventSource.value)
-  console.log('🔍 robotId.value 확인:', robotId.value)
-  console.log('🔍 robotId.value 타입:', typeof robotId.value)
+  console.log('🔍 startRobotLocationTracking 호출 전 locationEventSource:', appStore.locationEventSource)
+  console.log('🔍 robotId 확인:', appStore.robotId)
+  console.log('🔍 robotId 타입:', typeof appStore.robotId)
   
   startRobotLocationTracking()
   
-  console.log('🔍 startRobotLocationTracking 호출 후 locationEventSource:', locationEventSource.value)
-  console.log('🔍 useAppState robotPosition:', robotPosition.value)
+  console.log('🔍 startRobotLocationTracking 호출 후 locationEventSource:', appStore.locationEventSource)
+  console.log('🔍 useAppStore robotPosition:', appStore.robotPosition)
   
   // SSE 연결 상태 확인
-  if (locationEventSource.value) {
-    console.log('✅ SSE 연결 성공! readyState:', locationEventSource.value.readyState)
+  if (appStore.locationEventSource) {
+    console.log('✅ SSE 연결 성공! readyState:', appStore.locationEventSource.readyState)
   } else {
     console.error('❌ SSE 연결 실패! locationEventSource가 null입니다.')
   }
@@ -186,12 +190,12 @@ const confirmLocation = async () => {
   goToDeliveryTracking()
   
   // 백그라운드로 위치 정보 전송 (백그라운드에서)
-  const currentOrderId = getOrderId() // useAppState에서 가져온 주문번호
-  const currentRobotId = robotId.value // useAppState에서 가져온 로봇 ID
+  const currentOrderId = getOrderId() // useAppStore에서 가져온 주문번호
+  const currentRobotId = appStore.robotId // useAppStore에서 가져온 로봇 ID
   
   // 필수 파라미터 검증
   if (!currentRobotId) {
-    console.error('로봇 ID가 useAppState에 없습니다')
+    console.error('로봇 ID가 useAppStore에 없습니다')
     return
   }
   
@@ -338,7 +342,7 @@ const updateCustomMarker = (position) => {
 }
 
 // 얼굴 이미지가 변경될 때 마커 업데이트
-watch(() => capturedImage.value, (newImage) => {
+watch(() => appStore.capturedImage, (newImage) => {
   console.log('capturedImage 변경 감지:', newImage ? '있음' : '없음')
   if (newImage) {
     capturedFaceImage.value = newImage
@@ -354,7 +358,7 @@ watch(() => capturedImage.value, (newImage) => {
 }, { immediate: true })
 
 onMounted(async () => {
-  // URL 파라미터 파싱 및 useAppState에 저장
+  // URL 파라미터 파싱 및 useAppStore에 저장
   console.log('LocationSetting onMounted - URL 파라미터 파싱 시작')
   const parsedParams = parseUrlParameters()
   console.log('LocationSetting onMounted - 파싱된 파라미터:', parsedParams)
@@ -362,20 +366,20 @@ onMounted(async () => {
   // URL 파라미터 확인
   console.log('LocationSetting onMounted - 현재 URL:', window.location.href)
   console.log('LocationSetting onMounted - 검색 파라미터:', window.location.search)
-  console.log('LocationSetting onMounted - useAppState 값:', { 
-    orderCode: orderCode.value, 
-    robotId: robotId.value, 
-    orderId: orderId.value, 
-    sectionNum: sectionNum.value 
+  console.log('LocationSetting onMounted - useAppStore 값:', { 
+    orderCode: appStore.orderCode, 
+    robotId: appStore.robotId, 
+    orderId: appStore.orderId, 
+    sectionNum: appStore.sectionNum 
   })
   
   // 얼굴 이미지 초기화
   console.log('LocationSettingScreen 마운트됨')
-  console.log('useAppState capturedImage:', capturedImage.value ? '있음' : '없음')
+  console.log('useAppStore capturedImage:', appStore.capturedImage ? '있음' : '없음')
   
-  if (capturedImage.value) {
-    capturedFaceImage.value = capturedImage.value
-    console.log('초기 얼굴 이미지 설정 완료:', capturedImage.value ? '있음' : '없음')
+  if (appStore.capturedImage) {
+    capturedFaceImage.value = appStore.capturedImage
+    console.log('초기 얼굴 이미지 설정 완료:', appStore.capturedImage ? '있음' : '없음')
   }
   
   console.log('최종 capturedFaceImage:', capturedFaceImage.value ? '있음' : '없음')

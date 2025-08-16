@@ -121,18 +121,23 @@
     <DeliveryCompleteModal 
       v-if="showDeliveryCompleteModal" 
       @close="showDeliveryCompleteModal = false"
-      @show-compartment="openFoodCompartment"
+      @show-compartment="goToFoodCompartment"
     />
   </div>
 </template>
 
 <script setup>
 import { onMounted, ref, onUnmounted, computed, watch } from 'vue'
-import { useAppState } from '../composables/useAppState'
+import { useAppStore } from '../stores/appStore'
 import DeliveryCompleteModal from './09_DeliveryCompleteModal.vue'
 import { api, testStreaming } from '../config/api'
 
-const { openFoodCompartment, deliveryLocation, deliveryAddress, capturedImage, robotId, sectionNum, orderCode, robotPosition, locationEventSource, startLocationSSE, stopLocationSSE } = useAppState()
+const appStore = useAppStore()
+const { 
+  goToFoodCompartment, 
+  startLocationSSE, 
+  stopLocationSSE 
+} = appStore
 const showDeliveryCompleteModal = ref(false)
 
 // 스트리밍 관련 상태
@@ -144,7 +149,7 @@ const currentImage = ref(null)
 const lastUpdateTime = ref('연결 대기 중...')
 const eventSource = ref(null) // 통합 SSE (스트리밍 + 위치 정보)
 const robotMarker = ref(null) // 로봇 마커
-// robotPosition은 useAppState에서 가져옴 (07_LocationSettingScreen에서 SSE로 받은 위치 정보)
+// robotPosition은 useAppStore에서 가져옴 (07_LocationSettingScreen에서 SSE로 받은 위치 정보)
 const pickupOverlay = ref(null) // 픽업존 오버레이
 const isPickupZoneSet = ref(false) // 픽업존이 설정되었는지 여부
 
@@ -231,7 +236,7 @@ const toggleStreaming = () => {
     showStreaming.value = true
     
     // robotId가 있으면 스트리밍 시작, 없으면 연결 시도만
-    if (robotId.value && robotId.value !== '') {
+    if (appStore.robotId && appStore.robotId !== '') {
       startStreaming()
     } else {
       console.warn('⚠️ robotId가 설정되지 않음. 스트리밍 화면만 표시합니다.')
@@ -272,23 +277,23 @@ const checkBackendConnection = async () => {
 const updateRobotMarker = () => {
   console.log('🔍 updateRobotMarker 함수 시작')
   console.log('🔍 window.deliveryMap:', !!window.deliveryMap)
-  console.log('🔍 robotPosition.value:', robotPosition.value)
-  console.log('🔍 robotPosition.value.latitude:', robotPosition.value?.latitude)
-  console.log('🔍 robotPosition.value.longitude:', robotPosition.value?.longitude)
+  console.log('🔍 robotPosition:', appStore.robotPosition)
+  console.log('🔍 robotPosition.latitude:', appStore.robotPosition?.latitude)
+  console.log('🔍 robotPosition.longitude:', appStore.robotPosition?.longitude)
   
-  if (!window.deliveryMap || !robotPosition.value.latitude || !robotPosition.value.longitude) {
+  if (!window.deliveryMap || !appStore.robotPosition.latitude || !appStore.robotPosition.longitude) {
     console.log('📍 updateRobotMarker: 지도 또는 로봇 위치 정보 부족')
     console.log('📍 window.deliveryMap:', !!window.deliveryMap)
-    console.log('📍 robotPosition.value:', robotPosition.value)
+    console.log('📍 robotPosition:', appStore.robotPosition)
     return
   }
   
   try {
-    console.log('📍 updateRobotMarker 시작, useAppState robotPosition:', robotPosition.value)
+    console.log('📍 updateRobotMarker 시작, useAppStore robotPosition:', appStore.robotPosition)
     
     const newPosition = new window.kakao.maps.LatLng(
-      robotPosition.value.latitude, 
-      robotPosition.value.longitude
+      appStore.robotPosition.latitude,
+      appStore.robotPosition.longitude
     )
     console.log('🔍 새 위치 객체 생성:', newPosition)
     console.log('🔍 새 위치 위도:', newPosition.getLat())
@@ -311,14 +316,14 @@ const updateRobotMarker = () => {
       robotMarker.value.setPosition(newPosition) // 부드러운 이동
     }
     
-    console.log('✅ 로봇 마커 업데이트 완료:', robotPosition.value)
+    console.log('✅ 로봇 마커 업데이트 완료:', appStore.robotPosition)
     console.log('✅ 새 마커 객체:', robotMarker.value)
     
     // 첫 번째 위치를 받았을 때 픽업존 설정
     if (!isPickupZoneSet.value) {
-      createPickupZone(robotPosition.value.latitude, robotPosition.value.longitude)
+      createPickupZone(appStore.robotPosition.latitude, appStore.robotPosition.longitude)
       isPickupZoneSet.value = true
-      console.log('✅ 픽업존 위치 설정 완료:', robotPosition.value)
+      console.log('✅ 픽업존 위치 설정 완료:', appStore.robotPosition)
     }
     
   } catch (error) {
@@ -423,7 +428,7 @@ const startStreaming = async () => {
     stopLocationSSE()
     
     // 스트리밍 전용 SSE 연결 생성 (위치 정보는 수신하지 않음)
-    const sseUrl = `${API_BASE_URL}/api/v1/streaming/subscribe/${robotId.value}`
+    const sseUrl = `${API_BASE_URL}/api/v1/streaming/subscribe/${appStore.robotId}`
     console.log('🚀 스트리밍 전용 SSE 연결 시작:', sseUrl)
     eventSource.value = new EventSource(sseUrl)
     
@@ -482,7 +487,7 @@ const startStreaming = async () => {
         console.log('🔍 robotLocation 이벤트 수신:', event.data)
         const data = JSON.parse(event.data)
         console.log('🔍 robotLocation 이벤트 데이터:', data)
-        robotPosition.value = {
+        appStore.robotPosition = {
           latitude: data.latitude,
           longitude: data.longitude
         }
@@ -744,9 +749,9 @@ const initDeliveryMap = () => {
     return
   }
   
-  // useAppState에서 저장된 위치 정보 사용
-  const deliveryLat = deliveryLocation.value?.latitude || 37.5665
-  const deliveryLng = deliveryLocation.value?.longitude || 126.9780
+  // useAppStore에서 저장된 위치 정보 사용
+  const deliveryLat = appStore.deliveryLocation?.latitude || 37.5665
+  const deliveryLng = appStore.deliveryLocation?.longitude || 126.9780
   
   console.log('지도 중심 설정:', deliveryLat, deliveryLng)
   
@@ -765,7 +770,7 @@ const initDeliveryMap = () => {
     const destPosition = new window.kakao.maps.LatLng(deliveryLat, deliveryLng)
     
     // 커스텀 마커 HTML 생성 (사용자 사진 포함)
-    const userImage = capturedImage.value || ''
+    const userImage = appStore.capturedImage || ''
     console.log('배달 지도에서 사용자 이미지:', userImage ? '있음' : '없음')
     const markerContent = `
       <div style="position: relative; display: inline-block;">
@@ -826,15 +831,15 @@ const initDeliveryMap = () => {
     
     console.log('배달 지도 초기화 완료')
     
-    // 지도 초기화 완료 후, useAppState에 로봇 위치가 있으면 마커 표시
-    if (robotPosition.value && robotPosition.value.latitude && robotPosition.value.longitude) {
+    // 지도 초기화 완료 후, useAppStore에 로봇 위치가 있으면 마커 표시
+    if (appStore.robotPosition && appStore.robotPosition.latitude && appStore.robotPosition.longitude) {
       console.log('🎯 지도 초기화 완료 후 로봇 마커 표시 시도')
       setTimeout(() => {
         updateRobotMarker()
         console.log('✅ 지도 초기화 완료 후 로봇 마커 표시 완료')
       }, 200)
     } else {
-      console.log('📍 지도 초기화 완료, 아직 로봇 위치 정보 없음')
+      console.log('�� 지도 초기화 완료, 아직 로봇 위치 정보 없음')
     }
     
     // 배달 시작 (타임라인 시작) - startDelivery 함수가 정의되지 않아 주석 처리
@@ -858,7 +863,7 @@ const checkAndInitMap = () => {
 
 onMounted(() => {
   // robotId가 없으면 경고
-  if (!robotId.value || robotId.value === '') {
+  if (!appStore.robotId || appStore.robotId === '') {
     console.warn('robotId가 설정되지 않음. URL에 ?robotId=숫자 파라미터를 추가해주세요.')
   }
   
@@ -867,15 +872,15 @@ onMounted(() => {
   
   // 위치 추적은 이제 통합 SSE 스트림에서 처리됩니다
   console.log('🔍 onMounted에서 robotId 확인...')
-  console.log('🔍 robotId.value:', robotId.value)
+  console.log('🔍 robotId:', appStore.robotId)
   
-  // useAppState에서 로봇 위치 정보 확인
-  console.log('🔍 useAppState robotPosition 확인:', robotPosition.value)
+  // useAppStore에서 로봇 위치 정보 확인
+  console.log('🔍 useAppStore robotPosition 확인:', appStore.robotPosition)
   
   // 07_LocationSettingScreen에서 받은 로봇 위치가 있으면 마커 표시
-  if (robotPosition.value && robotPosition.value.latitude && robotPosition.value.longitude) {
+  if (appStore.robotPosition && appStore.robotPosition.latitude && appStore.robotPosition.longitude) {
     console.log('✅ 07_LocationSettingScreen에서 받은 로봇 위치 정보 발견!')
-    console.log('✅ 위도:', robotPosition.value.latitude, '경도:', robotPosition.value.longitude)
+    console.log('✅ 위도:', appStore.robotPosition.latitude, '경도:', appStore.robotPosition.longitude)
     
     // 지도 초기화 완료 후 로봇 마커 표시
     setTimeout(() => {
@@ -891,10 +896,10 @@ onMounted(() => {
   }
   
   // 07_LocationSettingScreen에서 시작한 SSE 상태 확인
-  console.log('🔍 locationEventSource 상태 확인:', locationEventSource.value)
-  console.log('🔍 locationEventSource readyState:', locationEventSource.value?.readyState)
+  console.log('🔍 locationEventSource 상태 확인:', appStore.locationEventSource)
+  console.log('🔍 locationEventSource readyState:', appStore.locationEventSource?.readyState)
   
-  if (locationEventSource.value) {
+  if (appStore.locationEventSource) {
     console.log('✅ 07_LocationSettingScreen에서 시작한 SSE가 연결되어 있음')
     console.log('✅ robotLocation 이벤트 리스너는 이미 등록되어 있음 (07_LocationSettingScreen에서)')
   } else {
@@ -902,16 +907,16 @@ onMounted(() => {
     console.log('📍 locationEventSource가 null입니다. SSE 연결을 확인해주세요.')
     
     // 위치 SSE 안전망: 없으면 여기서 시작
-    if (robotId.value) {
+    if (appStore.robotId) {
       console.log('🛡️ SSE 안전망: 08에서 위치 SSE 재연결 시도')
-      startLocationSSE(robotId.value)
+      startLocationSSE(appStore.robotId)
     } else {
       console.log('⚠️ robotId가 없어서 SSE 안전망 실행 불가')
     }
   }
   
   // robotPosition 변경 감시 (07_LocationSettingScreen에서 SSE로 받은 위치 정보)
-  watch(robotPosition, (newPosition, oldPosition) => {
+  watch(() => appStore.robotPosition, (newPosition, oldPosition) => {
     console.log('🔍 robotPosition watch 트리거됨')
     console.log('🔍 newPosition:', newPosition)
     console.log('🔍 oldPosition:', oldPosition)

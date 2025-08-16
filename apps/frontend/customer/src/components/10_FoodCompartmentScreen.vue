@@ -5,7 +5,7 @@
       <!-- 제목 텍스트 -->
       <div class="title-text">
         <span class="text-part">음식이 </span>
-        <span class="number-part">{{ sectionNum || '?' }}</span>
+        <span class="number-part">{{ appStore.sectionNum || '?' }}</span>
         <span class="text-part">번째 칸에 있어요</span>
       </div>
       
@@ -33,9 +33,11 @@
 </template>
 
 <script setup>
-import { useAppState } from '../composables/useAppState'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { useAppStore } from '../stores/appStore'
 
-const { closeFoodCompartment, goToSurvey, robotId, sectionNum, orderCode } = useAppState()
+const appStore = useAppStore()
+const { closeFoodCompartment, goToSurvey } = appStore
 
 const handleConfirm = () => {
   closeFoodCompartment()
