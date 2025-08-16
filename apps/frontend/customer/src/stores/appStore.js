@@ -252,6 +252,10 @@ export const useAppStore = defineStore('app', () => {
 
   // 통합 SSE 시작 (위치 + 스트리밍)
   const startUnifiedSSE = (robotId) => {
+    console.log('🔍 startUnifiedSSE 호출됨, robotId:', robotId)
+    console.log('🔍 현재 unifiedEventSource 상태:', !!unifiedEventSource)
+    console.log('🔍 현재 isUnifiedSSEConnected 상태:', isUnifiedSSEConnected.value)
+    
     if (unifiedEventSource) {
       console.log('📍 통합 SSE가 이미 연결되어 있음')
       return
@@ -266,11 +270,33 @@ export const useAppStore = defineStore('app', () => {
       console.log('🚀 통합 SSE 연결 시작 (위치 + 스트리밍)')
       const sseUrl = getApiUrl(`${API_ENDPOINTS.STREAMING}/${robotId}`)
       console.log('🔗 SSE URL:', sseUrl)
+      console.log('🔍 API_ENDPOINTS.STREAMING:', API_ENDPOINTS.STREAMING)
+      console.log('🔍 getApiUrl 함수 결과:', sseUrl)
+      
+      // 연결 타임아웃 설정
+      let connectionTimeout = setTimeout(() => {
+        if (!isUnifiedSSEConnected.value) {
+          console.error('❌ SSE 연결 타임아웃 (10초)')
+          console.error('❌ SSE URL:', sseUrl)
+          console.error('❌ robotId:', robotId)
+          if (unifiedEventSource) {
+            unifiedEventSource.close()
+            unifiedEventSource = null
+          }
+        }
+      }, 10000)
+      
       unifiedEventSource = new EventSource(sseUrl)
+      console.log('🔍 EventSource 객체 생성됨:', !!unifiedEventSource)
+      console.log('🔍 EventSource URL:', unifiedEventSource.url)
+      console.log('🔍 EventSource readyState:', unifiedEventSource.readyState)
       
       // 연결 성공
       unifiedEventSource.onopen = () => {
+        clearTimeout(connectionTimeout)
         console.log('✅ 통합 SSE 연결 성공')
+        console.log('✅ EventSource readyState:', unifiedEventSource.readyState)
+        console.log('✅ EventSource URL:', unifiedEventSource.url)
         isUnifiedSSEConnected.value = true
       }
       
@@ -327,13 +353,27 @@ export const useAppStore = defineStore('app', () => {
       
       // 에러 처리
       unifiedEventSource.onerror = (error) => {
+        clearTimeout(connectionTimeout)
         console.error('❌ 통합 SSE 연결 에러:', error)
+        console.error('❌ EventSource readyState:', unifiedEventSource?.readyState)
+        console.error('❌ EventSource URL:', unifiedEventSource?.url)
+        console.error('❌ 에러 타입:', error.type)
+        console.error('❌ 에러 상세:', error)
+        
+        // 연결 상태 초기화
         isUnifiedSSEConnected.value = false
         unifiedEventSource = null
+        
+        // 3초 후 자동 재연결 시도
+        setTimeout(() => {
+          console.log('🔄 SSE 자동 재연결 시도...')
+          startUnifiedSSE(robotId)
+        }, 3000)
       }
       
     } catch (err) {
       console.error('❌ 통합 SSE 시작 실패:', err)
+      console.error('❌ 에러 상세:', err.message, err.stack)
       isUnifiedSSEConnected.value = false
     }
   }
