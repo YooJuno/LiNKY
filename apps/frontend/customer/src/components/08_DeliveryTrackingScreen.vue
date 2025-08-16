@@ -312,8 +312,6 @@ const updateRobotMarker = () => {
           new window.kakao.maps.Size(40, 40)
         )
       })
-      
-      console.log('✅ 로봇 마커 생성 완료')
     } else {
       console.log('🔍 기존 로봇 마커 위치 업데이트')
       robotMarker.value.setPosition(newPosition)
@@ -473,6 +471,8 @@ const stopStreaming = () => {
   // 별도의 eventSource는 더 이상 사용하지 않음
   isConnected.value = false
 }
+
+
 
 // 연결 재시도
 const retryConnection = () => {
@@ -737,7 +737,6 @@ onMounted(() => {
 onUnmounted(() => {
   stopStreaming()
   stopLocationTracking()
-  stopStreamingUpdate() // 스트리밍 업데이트 타이머 정리
   if (countdownIntervalId) {
     clearInterval(countdownIntervalId)
     countdownIntervalId = null

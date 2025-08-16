@@ -228,35 +228,13 @@ export const useAppState = () => {
       es.addEventListener('robotLocation', (event) => {
         try {
           console.log('🎯 robotLocation 이벤트 수신됨! (useAppState에서)')
-          console.log('🎯 이벤트 데이터:', event.data)
-          
           const data = JSON.parse(event.data)
-          console.log('🎯 파싱된 위치 데이터:', data)
-          console.log('🎯 latitude:', data.latitude, 'longitude:', data.longitude)
-          
           if (data.latitude != null && data.longitude != null) {
-            // 이전 위치와 비교
-            const oldPosition = robotPosition.value
-            console.log('🎯 이전 위치:', oldPosition)
-            
             robotPosition.value = { latitude: data.latitude, longitude: data.longitude }
             console.log('✅ useAppState robotPosition 업데이트됨:', robotPosition.value)
-            console.log('✅ 위치 변경 감지됨:', oldPosition, '→', robotPosition.value)
-            
-            // 위치 데이터가 실제로 변경되었는지 확인
-            if (oldPosition && 
-                oldPosition.latitude === data.latitude && 
-                oldPosition.longitude === data.longitude) {
-              console.log('🔄 위치 데이터가 동일함 (변경 없음)')
-            } else {
-              console.log('🔄 위치 데이터 변경됨!')
-            }
-          } else {
-            console.warn('⚠️ 위치 데이터에 latitude 또는 longitude가 없음:', data)
           }
         } catch (error) {
           console.error('❌ 위치 데이터 파싱 실패:', error)
-          console.error('❌ 원본 데이터:', event.data)
         }
       })
 
