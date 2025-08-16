@@ -27,31 +27,32 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
-import { useAppStore } from '../stores/appStore'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { useAppState, parseUrlParameters } from '../composables/useAppState'
 import { api, setOrderLocation } from '../config/api'
 
-const { 
-  goToDeliveryTracking, 
-  orderCode, 
-  robotId, 
-  orderId, 
-  sectionNum, 
-  capturedImage, 
-  deliveryLocation, 
-  deliveryAddress, 
-  robotPosition, 
-  locationEventSource, 
-  startLocationSSE,
-  parseUrlParameters
-} = useAppStore()
+const { goToDeliveryTracking, deliveryLocation, deliveryAddress, capturedImage, robotPosition, locationEventSource, startLocationSSE } = useAppState()
 
-// useAppStore에서 저장된 값 사용
-console.log('LocationSetting useAppStore 값:', {
-  orderCode: orderCode.value,
-  robotId: robotId.value,
-  orderId: orderId.value,
-  sectionNum: sectionNum.value
+// useAppState에서 URL 파라미터 값 가져오기
+const { orderCode, robotId, orderId, sectionNum } = useAppState()
+
+// URL 파라미터 파싱 함수 (백업용)
+const getUrlParameters = () => {
+  const searchParams = new URLSearchParams(window.location.search)
+  return {
+    orderId: searchParams.get('orderId') || '',
+    robotId: searchParams.get('robotId') || '',
+    code: searchParams.get('code') || '',
+    sectionNum: searchParams.get('sectionNum') || ''
+  }
+}
+
+// useAppState에서 저장된 값 사용
+console.log('LocationSetting useAppState 값:', { 
+  orderCode: orderCode.value, 
+  robotId: robotId.value, 
+  orderId: orderId.value, 
+  sectionNum: sectionNum.value 
 })
 
 const currentLocation = ref(null)
@@ -68,8 +69,8 @@ const robotMarker = ref(null) // 로봇 마커
 const getOrderId = () => {
   // orderId가 없으면 에러
   if (!orderId.value) {
-    console.error('orderId가 useAppStore에 없습니다')
-    throw new Error('orderId가 useAppStore에 없습니다')
+    console.error('orderId가 useAppState에 없습니다')
+    throw new Error('orderId가 useAppState에 없습니다')
   }
   
   return orderId.value
@@ -90,7 +91,7 @@ const startRobotLocationTracking = () => {
     console.log('🚀 로봇 위치 추적 SSE 연결 시작...')
     console.log('📍 robotId:', robotId.value)
     
-    // useAppStore의 startLocationSSE 사용
+    // useAppState의 startLocationSSE 사용
     startLocationSSE(robotId.value)
     
     console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료')
@@ -155,12 +156,12 @@ const confirmLocation = async () => {
   console.log('현재 위치:', currentLocation.value)
   console.log('현재 주소:', currentAddress.value) 
   
-  // useAppStore에 위치 정보 저장
+  // useAppState에 위치 정보 저장
   deliveryLocation.value = currentLocation.value
   deliveryAddress.value = currentAddress.value
   
-  console.log('useAppStore에 저장된 위치:', deliveryLocation.value)
-  console.log('useAppStore에 저장된 주소:', deliveryAddress.value)
+  console.log('useAppState에 저장된 위치:', deliveryLocation.value)
+  console.log('useAppState에 저장된 주소:', deliveryAddress.value)
   
   // 위치 동의 버튼 클릭 시 로봇 위치 추적 SSE 시작
   console.log('🚀 위치 동의 버튼 클릭, 로봇 위치 추적 SSE 시작')
@@ -171,7 +172,7 @@ const confirmLocation = async () => {
   startRobotLocationTracking()
   
   console.log('🔍 startRobotLocationTracking 호출 후 locationEventSource:', locationEventSource.value)
-  console.log('🔍 useAppStore robotPosition:', robotPosition.value)
+  console.log('🔍 useAppState robotPosition:', robotPosition.value)
   
   // SSE 연결 상태 확인
   if (locationEventSource.value) {
@@ -185,12 +186,12 @@ const confirmLocation = async () => {
   goToDeliveryTracking()
   
   // 백그라운드로 위치 정보 전송 (백그라운드에서)
-  const currentOrderId = getOrderId() // useAppStore에서 가져온 주문번호
-  const currentRobotId = robotId.value // useAppStore에서 가져온 로봇 ID
+  const currentOrderId = getOrderId() // useAppState에서 가져온 주문번호
+  const currentRobotId = robotId.value // useAppState에서 가져온 로봇 ID
   
   // 필수 파라미터 검증
   if (!currentRobotId) {
-    console.error('로봇 ID가 useAppStore에 없습니다')
+    console.error('로봇 ID가 useAppState에 없습니다')
     return
   }
   
@@ -353,7 +354,7 @@ watch(() => capturedImage.value, (newImage) => {
 }, { immediate: true })
 
 onMounted(async () => {
-  // URL 파라미터 파싱 및 useAppStore에 저장
+  // URL 파라미터 파싱 및 useAppState에 저장
   console.log('LocationSetting onMounted - URL 파라미터 파싱 시작')
   const parsedParams = parseUrlParameters()
   console.log('LocationSetting onMounted - 파싱된 파라미터:', parsedParams)
@@ -361,7 +362,7 @@ onMounted(async () => {
   // URL 파라미터 확인
   console.log('LocationSetting onMounted - 현재 URL:', window.location.href)
   console.log('LocationSetting onMounted - 검색 파라미터:', window.location.search)
-  console.log('LocationSetting onMounted - useAppStore 값:', { 
+  console.log('LocationSetting onMounted - useAppState 값:', { 
     orderCode: orderCode.value, 
     robotId: robotId.value, 
     orderId: orderId.value, 
@@ -370,7 +371,7 @@ onMounted(async () => {
   
   // 얼굴 이미지 초기화
   console.log('LocationSettingScreen 마운트됨')
-  console.log('useAppStore capturedImage:', capturedImage.value ? '있음' : '없음')
+  console.log('useAppState capturedImage:', capturedImage.value ? '있음' : '없음')
   
   if (capturedImage.value) {
     capturedFaceImage.value = capturedImage.value
