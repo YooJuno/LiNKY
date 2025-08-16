@@ -37,12 +37,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, defineEmits } from 'vue'
 import VueApexCharts from 'vue3-apexcharts'
 import { useChartStore } from '../../stores/chartStore.js'
 import { getHourlyOrderStats } from '../../api/examples.js'
 
 const chartStore = useChartStore()
+const emit = defineEmits(['status-change'])
 
 const props = defineProps({
   colors: {
@@ -58,6 +59,7 @@ const props = defineProps({
 // API에서 데이터 가져오기
 const fetchChartData = async () => {
   try {
+    emit('status-change', 'loading')
     chartStore.setLoading(true)
     chartStore.clearError()
     
@@ -79,12 +81,18 @@ const fetchChartData = async () => {
         data: chartData,
         categories: chartCategories
       })
+      
+      emit('status-change', 'success')
+    } else if (response.result === 'error') {
+      // API에서 반환된 에러 처리
+      throw new Error(response.error?.message || '데이터를 불러올 수 없습니다.')
     } else {
       throw new Error('데이터 형식이 올바르지 않습니다.')
     }
   } catch (err) {
     console.error('차트 데이터 로드 오류:', err)
     chartStore.setError(err.message || '데이터 로드에 실패했습니다.')
+    emit('status-change', 'error')
     
     // 에러 시 기본 데이터 사용 (테스트용 - 0시부터 23시까지)
     const defaultData = Array.from({ length: 24 }, (_, i) => {
@@ -105,6 +113,18 @@ const fetchChartData = async () => {
 // 컴포넌트 마운트 시 데이터 로드
 onMounted(() => {
   fetchChartData()
+  
+  // 재시도 이벤트 리스너 추가
+  const handleRetry = () => {
+    fetchChartData()
+  }
+  
+  window.addEventListener('retry-charts', handleRetry)
+  
+  // 컴포넌트 언마운트 시 이벤트 리스너 제거
+  return () => {
+    window.removeEventListener('retry-charts', handleRetry)
+  }
 })
 
 const series = computed(() => {

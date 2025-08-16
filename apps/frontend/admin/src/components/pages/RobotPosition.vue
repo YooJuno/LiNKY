@@ -2,15 +2,25 @@
     <div class="robot-position-page">
      
   
+           <!-- 카카오맵과 스트리밍 카드 컨테이너 -->
+      <div class="map-streaming-container">
      <!-- 카카오맵 api 넣을부분  -->
       <div class="map-container">
         <div id="map" class="kakao-map"></div>
       </div>
 
-      <!-- 로봇 정보 패널 -->
-      <div class="robot-info-panel">
-        <div class="panel-header">
-          <h3 class="panel-title">로봇 위치 정보</h3>
+        <!-- 스트리밍 카드 -->
+        <div class="streaming-card-container">
+          <v-card class="streaming-card">
+            <v-card-title class="card-header">
+              <div class="card-title">
+                <v-icon size="20" color="#3a57e8">mdi-video</v-icon>
+                <span>로봇 실시간 스트리밍</span>
+              </div>
+            </v-card-title>
+
+            <v-card-text class="card-content">
+              <!-- 로봇 선택 드롭다운 -->
           <div class="robot-selector">
             <v-select
               v-model="selectedRobotId"
@@ -25,7 +35,7 @@
               @update:model-value="onRobotChange"
             ></v-select>
             <v-btn
-              @click="refreshRobotData"
+              @click="refreshStreamingConnections"
               :loading="loading"
               variant="outlined"
               size="small"
@@ -33,218 +43,507 @@
             >
               <v-icon>mdi-refresh</v-icon>
             </v-btn>
+              </div>
+
+              <!-- 연결 상태 -->
+              <div class="connection-status">
             <v-chip 
-              :color="isConnected ? 'success' : 'error'"
+              :color="isStreamingConnected ? 'success' : 'error'"
               size="small"
-              class="connection-status"
             >
-              {{ isConnected ? '연결됨' : '연결 안됨' }}
+              {{ isStreamingConnected ? '스트리밍 연결됨' : '스트리밍 연결 안됨' }}
             </v-chip>
           </div>
+
+              <!-- 스트리밍 컨트롤 -->
+              <div class="streaming-controls">
+                <v-btn
+                  @click="startStreaming"
+                  :disabled="isStreamingConnected || !selectedRobotId"
+                  color="success"
+                  size="small"
+                  class="control-btn"
+                >
+                  <v-icon>mdi-play</v-icon>
+                  스트리밍 시작
+                </v-btn>
+                <v-btn
+                  @click="stopStreaming"
+                  :disabled="!isStreamingConnected"
+                  color="error"
+                  size="small"
+                  class="control-btn"
+                >
+                  <v-icon>mdi-stop</v-icon>
+                  스트리밍 중지
+                </v-btn>
         </div>
 
-                 <div v-if="selectedRobot" class="robot-details">
-           <div class="detail-grid">
-             <div class="detail-item">
-               <div class="detail-label">Current State</div>
-               <div class="detail-value">{{ selectedRobot.statusDisplayName }}</div>
+              <!-- 스트리밍 이미지 표시 -->
+              <div class="streaming-display">
+                <div v-if="currentStreamingImage" class="image-container">
+                  <img 
+                    :src="currentStreamingImage" 
+                    alt="로봇 스트리밍 이미지" 
+                    class="streaming-image"
+                  />
+                  <div class="image-info">
+                    <span class="image-timestamp">수신 시간: {{ formatTime(imageTimestamp) }}</span>
              </div>
-             <div class="detail-item">
-               <div class="detail-label">Last Charge Time</div>
-               <div class="detail-value">{{ formatDate(selectedRobot.lastChargeTime) }}</div>
              </div>
-             <div class="detail-item">
-               <div class="detail-label">Latitude</div>
-               <div class="detail-value">{{ selectedRobot.latitude || 'N/A' }}</div>
-             </div>
-             <div class="detail-item">
-               <div class="detail-label">Longitude</div>
-               <div class="detail-value">{{ selectedRobot.longitude || 'N/A' }}</div>
-             </div>
+                <div v-else class="no-image">
+                  <v-icon size="48" color="#8a92a6">mdi-video-off</v-icon>
+                  <p>스트리밍 이미지가 없습니다.</p>
+                  <p>스트리밍을 시작해주세요.</p>
            </div>
          </div>
 
-        <div v-else class="no-robot-selected">
-          <v-icon size="48" color="#8a92a6">mdi-robot</v-icon>
-          <p>로봇을 선택해주세요</p>
+              <!-- 마지막 업데이트 -->
+              <div class="last-update">
+                <span class="update-label">마지막 업데이트:</span>
+                <span class="update-time">{{ streamingLastUpdate }}</span>
         </div>
+            </v-card-text>
+          </v-card>
       </div>
     </div>
+    </div>
+
+
   </template>
   
   <script setup>
   import { ref, onMounted, computed, watch, onUnmounted } from 'vue'
+  import { getRobotLocation } from '@/api/examples.js'
   
   // Reactive data
 const loading = ref(false)
-const selectedRobotId = ref(null)
-const allRobots = ref([])
-const selectedRobot = ref(null)
+const selectedRobotId = ref(1) // 기본값을 1로 설정
 const map = ref(null)
 const robotMarker = ref(null)
-const isConnected = ref(false)
 
-// SSE 관련
-let eventSource = null
+// 로봇 위치 관련
+const robotLocation = ref(null)
+const locationUpdateInterval = ref(null)
+const isLocationTracking = ref(false)
+
+// 스트리밍 관련
+const streamingConnections = ref(new Map()) // 각 로봇별 스트리밍 SSE 연결 관리
+const streamingData = ref(new Map()) // 각 로봇별 스트리밍 데이터 저장
+let currentStreamingEventSource = null // 현재 활성화된 스트리밍 EventSource
+const isStreamingConnected = ref(false)
+const currentStreamingImage = ref(null)
+const imageTimestamp = ref(null)
+const streamingLastUpdate = ref('없음')
+const streamingLogs = ref([])
+
+// 재연결 관련
+let reconnectTimeout = null
+let reconnectAttempts = 0
+const maxReconnectAttempts = 5
 
   // Computed
   const robotOptions = computed(() => {
-    console.log('robotOptions 계산 중, allRobots:', allRobots.value)
-    const options = allRobots.value.map(robot => ({
-      title: `${robot.code} `,
-      value: robot.id
-    }))
-    console.log('생성된 옵션:', options)
-    return options
+    // 기본 로봇 옵션들 (robotId=1,2,3)
+    const defaultOptions = [
+      { title: 'RB-001', value: 1 },
+      { title: 'RB-002', value: 2 },
+      { title: 'RB-003', value: 3 }
+    ]
+    
+    // ID 순으로 정렬
+    defaultOptions.sort((a, b) => a.value - b.value)
+    
+    console.log('생성된 옵션:', defaultOptions)
+    return defaultOptions
   })
 
   // Methods
 
-// SSE 연결 시작
-const startSSEConnection = () => {
+// 로봇 위치 조회 및 마커 업데이트
+const fetchRobotLocation = async () => {
   try {
-    console.log('SSE 연결 시작...')
+    console.log(`로봇 ${selectedRobotId.value} 위치 조회 중...`)
+    
+    const response = await getRobotLocation(selectedRobotId.value)
+    
+    if (response.result === 'success' && response.data) {
+      const locationData = response.data
+      
+      // 위치 데이터가 유효한 경우에만 업데이트
+      if (locationData.locationAvailable && 
+          locationData.latitude && 
+          locationData.longitude) {
+        
+        robotLocation.value = locationData
+        updateRobotMarker(locationData)
+        console.log(`로봇 ${selectedRobotId.value} 위치 업데이트:`, locationData.locationDisplay)
+      } else {
+        console.log(`로봇 ${selectedRobotId.value} 위치 데이터 없음`)
+      }
+    } else {
+      console.error(`로봇 ${selectedRobotId.value} 위치 조회 실패:`, response)
+    }
+  } catch (error) {
+    console.error(`로봇 ${selectedRobotId.value} 위치 조회 오류:`, error)
+  }
+}
+
+// 로봇 마커 업데이트
+const updateRobotMarker = (locationData) => {
+  if (!map.value || !locationData) {
+    return
+  }
+
+  const position = new window.kakao.maps.LatLng(
+    locationData.latitude,
+    locationData.longitude
+  )
+
+  // 기존 마커 제거
+  if (robotMarker.value) {
+    robotMarker.value.setMap(null)
+  }
+
+  // 로봇 모양 마커 이미지 생성 (SVG 기반)
+  const markerImage = new window.kakao.maps.MarkerImage(
+    'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTE2IDJDNi40OCAyIDIgNi40OCAyIDEyQzIgMTcuNTIgNi40OCAyMiAxNiAyMkMzMC41MiAyMiAzMiAxNy41MiAzMiAxMkMzMiA2LjQ4IDMwLjUyIDIgMTYgMloiIGZpbGw9IiMzYTU3ZTgiLz4KPHBhdGggZD0iTTE2IDZDNi40OCA2IDIgMTAuNDggMiAxNkMyIDIxLjUyIDYuNDggMjYgMTYgMjZDMjYuNTIgMjYgMzIgMjEuNTIgMzIgMTZDMzIgMTAuNDggMjYuNTIgNiAxNiA2WiIgZmlsbD0iIzNhNTdlOCIgZmlsbC1vcGFjaXR5PSIwLjMiLz4KPHBhdGggZD0iTTEyIDEwQzEwLjkgMTAgMTAgMTAuOSAxMCAxMkMxMCAxMy4xIDEwLjkgMTQgMTIgMTRDMTMuMSAxNCAxNCAxMy4xIDE0IDEyQzE0IDEwLjkgMTMuMSAxMCAxMiAxMFoiIGZpbGw9IiNmZmZmZmYiLz4KPHBhdGggZD0iTTIwIDEwQzE4LjkgMTAgMTggMTAuOSAxOCAxMkMxOCAxMy4xIDE4LjkgMTQgMjAgMTRDMjEuMSAxNCAyMiAxMy4xIDIyIDEyQzIyIDEwLjkgMjEuMSAxMCAyMCAxMFoiIGZpbGw9IiNmZmZmZmYiLz4KPHBhdGggZD0iTTE2IDIyQzE0LjkgMjIgMTQgMjEuMSAxNCAyMEgxOEMxOCAyMS4xIDE3LjEgMjIgMTYgMjJaIiBmaWxsPSIjZmZmZmZmIi8+Cjwvc3ZnPgo=',
+    new window.kakao.maps.Size(32, 32)
+  )
+
+  // 새 마커 생성
+  robotMarker.value = new window.kakao.maps.Marker({
+    position: position,
+    map: map.value,
+    image: markerImage
+  })
+
+  // 마커 클릭 시 정보창 표시
+  const infowindow = new window.kakao.maps.InfoWindow({
+    content: `
+      <div style="padding: 16px; min-width: 200px; border-radius: 8px; background-color: #222738; color: #ffffff;">
+        <h3 style="margin: 0 0 8px 0; color: #3a57e8; font-size: 16px;">${locationData.code}</h3>
+        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">상태: ${locationData.statusDisplayName}</p>
+        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">위치: ${locationData.locationDisplay}</p>
+        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">마지막 업데이트: ${formatLastUpdated(locationData.lastUpdated)}</p>
+        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">온라인: ${locationData.online ? '연결됨' : '연결 안됨'}</p>
+      </div>
+    `
+  })
+
+  window.kakao.maps.event.addListener(robotMarker.value, 'click', function() {
+    infowindow.open(map.value, robotMarker.value)
+  })
+
+  // 지도 중심을 로봇 위치로 이동
+  map.value.setCenter(position)
+}
+
+// 위치 추적 시작
+const startLocationTracking = () => {
+  if (locationUpdateInterval.value) {
+    clearInterval(locationUpdateInterval.value)
+  }
+  
+  isLocationTracking.value = true
+  console.log(`로봇 ${selectedRobotId.value} 위치 추적 시작`)
+  
+  // 즉시 첫 번째 위치 조회
+  fetchRobotLocation()
+  
+  // 5초마다 위치 조회
+  locationUpdateInterval.value = setInterval(() => {
+    fetchRobotLocation()
+  }, 5000)
+}
+
+// 위치 추적 중지
+const stopLocationTracking = () => {
+  if (locationUpdateInterval.value) {
+    clearInterval(locationUpdateInterval.value)
+    locationUpdateInterval.value = null
+  }
+  
+  isLocationTracking.value = false
+  console.log('위치 추적 중지')
+}
+
+// 모든 로봇에 대한 스트리밍 SSE 연결 시작
+const startAllStreamingConnections = () => {
+  try {
+    console.log('모든 로봇 스트리밍 SSE 연결 시작...')
     loading.value = true
     
-    // 기존 연결이 있으면 닫기
-    if (eventSource) {
-      eventSource.close()
-    }
+    // 기본 로봇 ID들 (1, 2, 3)
+    const robotIds = [1, 2, 3]
     
-    // SSE 연결 생성
-    eventSource = new EventSource('/api/v1/robots/location/subscribe')
-    
-    // 연결 성공
-    eventSource.onopen = (event) => {
-      console.log('SSE 연결 성공')
-      isConnected.value = true
-      loading.value = false
-    }
-    
-    // robotLocations 이벤트 수신
-    eventSource.addEventListener('robotLocations', (event) => {
-      try {
-        const robots = JSON.parse(event.data)
-        console.log('로봇 위치 데이터 수신:', robots)
-        
-        // 로봇 목록 업데이트
-        allRobots.value = robots
-        
-        // 첫 번째 로봇을 기본 선택 (처음 로드 시에만)
-        if (robots.length > 0 && !selectedRobotId.value) {
-          selectedRobotId.value = robots[0].id
-          selectedRobot.value = robots[0]
-          console.log('첫 번째 로봇 선택:', selectedRobotId.value)
-        }
-        
-        // 현재 선택된 로봇 정보 업데이트
-        if (selectedRobotId.value) {
-          const currentRobot = robots.find(r => r.id === selectedRobotId.value)
-          if (currentRobot) {
-            selectedRobot.value = currentRobot
-          }
-        }
-        
-      } catch (error) {
-        console.error('로봇 위치 데이터 파싱 실패:', error)
-      }
+    robotIds.forEach(robotId => {
+      startRobotStreamingConnection(robotId)
     })
     
-    // 일반 메시지 수신
-    eventSource.onmessage = (event) => {
-      console.log('일반 메시지 수신:', event.data)
-    }
-    
-    // 에러 처리
-    eventSource.onerror = (event) => {
-      console.error('SSE 연결 오류:', event)
-      isConnected.value = false
-      loading.value = false
-    }
-    
+    loading.value = false
   } catch (error) {
-    console.error('SSE 연결 시작 실패:', error)
+    console.error('로봇 스트리밍 연결 시작 실패:', error)
     loading.value = false
   }
 }
 
-// SSE 연결 중지
-const stopSSEConnection = () => {
-  if (eventSource) {
-    eventSource.close()
-    eventSource = null
+// 특정 로봇에 대한 스트리밍 SSE 연결 시작
+const startRobotStreamingConnection = (robotId) => {
+  try {
+    console.log(`로봇 ${robotId} 스트리밍 SSE 연결 시작...`)
+    
+    // 기존 연결이 있으면 닫기
+    if (streamingConnections.value.has(robotId)) {
+      streamingConnections.value.get(robotId).close()
+    }
+    
+    // SSE 연결 생성
+    const eventSource = new EventSource(`/api/v1/streaming/subscribe/${robotId}`)
+    
+    // 연결 성공
+    eventSource.onopen = (event) => {
+      console.log(`로봇 ${robotId} 스트리밍 SSE 연결 성공`)
+      addStreamingLog('success', `로봇 ${robotId} 스트리밍 연결 성공`)
+    }
+    
+    // robotStreamingImage 이벤트 수신
+    eventSource.addEventListener('robotStreamingImage', (event) => {
+      handleRobotStreamingImage(event, robotId)
+    })
+
+    // 일반 메시지 수신
+    eventSource.onmessage = (event) => {
+      console.log(`로봇 ${robotId} 일반 메시지 수신:`, event.data)
+      addStreamingLog('info', `로봇 ${robotId} 메시지: ${event.data}`)
+    }
+    
+    // 에러 처리
+    eventSource.onerror = (event) => {
+      console.error(`로봇 ${robotId} 스트리밍 SSE 연결 오류:`, event)
+      addStreamingLog('error', `로봇 ${robotId} 스트리밍 연결 오류`)
+      
+      // 자동 재연결 시도
+      if (reconnectAttempts < maxReconnectAttempts) {
+        reconnectAttempts++
+        addStreamingLog('warning', `로봇 ${robotId} 재연결 시도 ${reconnectAttempts}/${maxReconnectAttempts}`)
+        
+        reconnectTimeout = setTimeout(() => {
+          startRobotStreamingConnection(robotId)
+        }, 5000) // 5초 후 재연결
+      } else {
+        addStreamingLog('error', `로봇 ${robotId} 최대 재연결 시도 횟수 초과`)
+      }
+    }
+    
+    // 연결 저장
+    streamingConnections.value.set(robotId, eventSource)
+    
+  } catch (error) {
+    console.error(`로봇 ${robotId} 스트리밍 SSE 연결 시작 실패:`, error)
+    addStreamingLog('error', `로봇 ${robotId} 스트리밍 연결 시작 실패: ${error.message}`)
   }
-  isConnected.value = false
-  console.log('SSE 연결 중지')
 }
 
 const onRobotChange = (robotId) => {
   if (robotId) {
-    // 전체 목록에서 해당 로봇 찾기
-    const robot = allRobots.value.find(r => r.id === robotId)
-    if (robot) {
-      selectedRobot.value = robot
+    console.log(`로봇 ${robotId} 선택됨`)
+    addStreamingLog('info', `로봇 ${robotId} 선택됨`)
+    
+    // 위치 추적 재시작
+    startLocationTracking()
+    
+    // 저장된 스트리밍 데이터에서 해당 로봇의 이미지 가져오기
+    const robotData = streamingData.value.get(robotId)
+    if (robotData && robotData.image) {
+      currentStreamingImage.value = robotData.image
+      imageTimestamp.value = robotData.timestamp
+      addStreamingLog('success', `로봇 ${robotId} 스트리밍 이미지 로드됨`)
+    } else {
+      // 데이터가 없으면 이미지 초기화
+      if (currentStreamingImage.value && currentStreamingImage.value.startsWith('blob:')) {
+        URL.revokeObjectURL(currentStreamingImage.value)
+      }
+      currentStreamingImage.value = null
+      imageTimestamp.value = null
+      addStreamingLog('info', `로봇 ${robotId} 스트리밍 데이터 없음`)
     }
-  } else {
-    selectedRobot.value = null
   }
 }
 
-const refreshRobotData = () => {
-  // SSE 연결 재시작
-  stopSSEConnection()
-  startSSEConnection()
+const refreshStreamingConnections = () => {
+  // 모든 로봇 스트리밍 SSE 연결 재시작
+  stopAllStreamingConnections()
+  startAllStreamingConnections()
+  
+  // 위치 추적도 재시작
+  startLocationTracking()
 }
 
-  const getRobotPosition = () => {
-    if (!selectedRobot.value || !selectedRobot.value.locationAvailable) {
-      return {}
-    }
+// 모든 로봇 스트리밍 SSE 연결 중지
+const stopAllStreamingConnections = () => {
+  streamingConnections.value.forEach((connection, robotId) => {
+    connection.close()
+    console.log(`로봇 ${robotId} 스트리밍 SSE 연결 중지`)
+  })
+  streamingConnections.value.clear()
+  streamingData.value.clear()
+  isStreamingConnected.value = false
+  console.log('모든 로봇 스트리밍 SSE 연결 중지')
+}
+
+// 스트리밍 관련 메서드들
+
+const startStreaming = async () => {
+  try {
+    addStreamingLog('info', '스트리밍 시작 시도...')
     
-    // 위도/경도를 지도 좌표로 변환 (간단한 예시)
-    const lat = selectedRobot.value.latitude
-    const lng = selectedRobot.value.longitude
-    
-    // 실제로는 지도 API의 좌표 변환 함수를 사용해야 함
-    // 여기서는 임시로 고정 위치 사용
-    return {
-      top: '30%',
-      left: '50%'
+    // 기존 연결이 있으면 닫기
+    if (currentStreamingEventSource) {
+      currentStreamingEventSource.close()
     }
+
+    // 선택된 로봇의 스트리밍 연결 활성화
+    const robotId = selectedRobotId.value
+    const connection = streamingConnections.value.get(robotId)
+    
+    if (connection) {
+      currentStreamingEventSource = connection
+      isStreamingConnected.value = true
+      addStreamingLog('success', `로봇 ${robotId} 스트리밍 시작`)
+      console.log(`로봇 ${robotId} 스트리밍 시작`)
+      updateStreamingLastUpdate()
+    } else {
+      addStreamingLog('error', `로봇 ${robotId} 스트리밍 연결을 찾을 수 없음`)
+    }
+
+  } catch (error) {
+    addStreamingLog('error', `스트리밍 시작 실패: ${error.message}`)
+  }
+}
+
+const stopStreaming = () => {
+  if (currentStreamingEventSource) {
+    currentStreamingEventSource = null
+  }
+  
+  isStreamingConnected.value = false
+  addStreamingLog('info', '스트리밍 중지됨')
+}
+
+const handleRobotStreamingImage = (event, robotId) => {
+  try {
+    let imageUrl = null
+
+    if (event.data.startsWith('image/jpg;base64,') || event.data.startsWith('image/jpeg;base64,')) {
+      // Base64 → Blob 변환
+      const base64Data = event.data.replace(/^image\/[^;]+;base64,/, '')
+      const byteCharacters = atob(base64Data)
+      const byteArray = Uint8Array.from(byteCharacters, c => c.charCodeAt(0))
+      const blob = new Blob([byteArray], { type: 'image/jpeg' })
+      imageUrl = URL.createObjectURL(blob)
+    } else if (event.data.startsWith('http')) {
+      // 이미지 URL 그대로 오는 경우
+      imageUrl = event.data
+    } else {
+      // JSON 포맷 처리
+      try {
+        const data = JSON.parse(event.data)
+        if (data.type === 'image' && data.image) {
+          const byteCharacters = atob(data.image)
+          const byteArray = Uint8Array.from(byteCharacters, c => c.charCodeAt(0))
+          const blob = new Blob([byteArray], { type: 'image/jpeg' })
+          imageUrl = URL.createObjectURL(blob)
+        }
+      } catch (e) {
+        addStreamingLog('warning', '이미지 포맷이 아님')
+      }
+    }
+
+    // 이미지 설정
+    if (imageUrl) {
+      // 이전 URL 해제
+      if (currentStreamingImage.value && currentStreamingImage.value.startsWith('blob:')) {
+        URL.revokeObjectURL(currentStreamingImage.value)
+      }
+      
+      // 현재 선택된 로봇이면 화면에 표시
+      if (robotId === selectedRobotId.value) {
+        currentStreamingImage.value = imageUrl
+        imageTimestamp.value = new Date()
+      }
+      
+      // 로봇별 데이터 저장
+      streamingData.value.set(robotId, {
+        image: imageUrl,
+        timestamp: new Date()
+      })
+      
+      addStreamingLog('success', `로봇 ${robotId} 스트리밍 이미지 갱신 완료`)
+    }
+
+  } catch (error) {
+    addStreamingLog('error', `이미지 처리 실패: ${error.message}`)
   }
 
-  const getStatusClass = (status) => {
-    switch (status) {
-      case 'WORKING':
-        return 'working'
-      case 'WAITING':
-        return 'waiting'
-      case 'CHARGING':
-        return 'charging'
-      case 'ERROR':
-        return 'error'
-      default:
-        return 'unknown'
-    }
-  }
+  updateStreamingLastUpdate()
+}
 
-  const formatDate = (dateString) => {
-    if (!dateString) return '정보 없음'
-    return new Date(dateString).toLocaleString('ko-KR')
+const clearStreamingData = () => {
+  // 이미지 URL 해제
+  if (currentStreamingImage.value) {
+    URL.revokeObjectURL(currentStreamingImage.value)
+    currentStreamingImage.value = null
+    imageTimestamp.value = null
   }
+  
+  // 로그 지우기
+  streamingLogs.value = []
+  
+  addStreamingLog('info', '스트리밍 데이터 지워짐')
+}
 
-  const formatLastUpdated = (dateString) => {
-    if (!dateString) return '정보 없음'
-    const date = new Date(dateString)
-    const now = new Date()
-    const diffMs = now - date
-    const diffMins = Math.floor(diffMs / (1000 * 60))
-    
-    if (diffMins < 1) return '방금 전'
-    if (diffMins < 60) return `${diffMins}분 전`
-    if (diffMins < 1440) return `${Math.floor(diffMins / 60)}시간 전`
-    return date.toLocaleDateString('ko-KR')
+const addStreamingLog = (type, message) => {
+  const log = {
+    type,
+    message,
+    timestamp: new Date()
   }
+  
+  streamingLogs.value.unshift(log)
+  
+  // 로그 수 제한 (최대 50개)
+  if (streamingLogs.value.length > 50) {
+    streamingLogs.value = streamingLogs.value.slice(0, 50)
+  }
+}
+
+const updateStreamingLastUpdate = () => {
+  streamingLastUpdate.value = new Date().toLocaleTimeString('ko-KR')
+}
+
+const formatTime = (timestamp) => {
+  if (!timestamp) return ''
+  return timestamp.toLocaleTimeString('ko-KR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: 3
+  })
+}
+
+const formatLastUpdated = (dateString) => {
+  if (!dateString) return '정보 없음'
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffMs = now - date
+  const diffMins = Math.floor(diffMs / (1000 * 60))
+  
+  if (diffMins < 1) return '방금 전'
+  if (diffMins < 60) return `${diffMins}분 전`
+  if (diffMins < 1440) return `${Math.floor(diffMins / 60)}시간 전`
+  return date.toLocaleDateString('ko-KR')
+}
 
   // 카카오맵 초기화
   const initKakaoMap = () => {
@@ -260,66 +559,6 @@ const refreshRobotData = () => {
     }
   }
 
-  // 로봇 마커 업데이트
-  const updateRobotMarker = () => {
-    if (!map.value || !selectedRobot.value || !selectedRobot.value.locationAvailable) {
-      if (robotMarker.value) {
-        robotMarker.value.setMap(null)
-        robotMarker.value = null
-      }
-      return
-    }
-
-    const position = new window.kakao.maps.LatLng(
-      selectedRobot.value.latitude,
-      selectedRobot.value.longitude
-    )
-
-    // 기존 마커 제거
-    if (robotMarker.value) {
-      robotMarker.value.setMap(null)
-    }
-
-    // 새 마커 생성
-    const markerImage = new window.kakao.maps.MarkerImage(
-      'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEyQzIgMTcuNTIgNi40OCAyMiAxMiAyMkMxNy41MiAyMiAyMiAxNy41MiAyMiAxMkMyMiA2LjQ4IDE3LjUyIDIgMTIgMloiIGZpbGw9IiMzYTU3ZTgiLz4KPHBhdGggZD0iTTEyIDZDNi40OCA2IDIgMTAuNDggMiAxNkMyIDIxLjUyIDYuNDggMjYgMTIgMjZDMjEuNTIgMjYgMjYgMjEuNTIgMjYgMTZDMjYgMTAuNDggMjEuNTIgNiAxMiA2WiIgZmlsbD0iIzNhNTdlOCIgZmlsbC1vcGFjaXR5PSIwLjMiLz4KPC9zdmc+',
-      new window.kakao.maps.Size(24, 24)
-    )
-
-    robotMarker.value = new window.kakao.maps.Marker({
-      position: position,
-      map: map.value,
-      image: markerImage
-    })
-
-    // SSE 연결은 이미 상위에서 관리되므로 여기서는 제거
-
-    // 마커 클릭 시 정보창 표시
-    const infowindow = new window.kakao.maps.InfoWindow({
-      content: `
-        <div style="padding: 30px; min-width: 200px; border-radius: 10px; background-color: #222738;">
-          <h3 style="margin: 0 0 8px 0; color: #3a57e8;">${selectedRobot.value.code}</h3>
-          <p style="margin: 4px 0; color: #666;">상태: ${selectedRobot.value.statusDisplayName}</p>
-          <p style="margin: 4px 0; color: #666;">위치: ${selectedRobot.value.locationDisplay}</p>
-          
-        </div>
-      `// 여기에 주문 정보랑 예상소요시간(이건로직을 고객의 위치 기준으로 현재 로봇위치기준 직선거리
-      //계산하는로직을 사용해야함함)
-    })
-
-    window.kakao.maps.event.addListener(robotMarker.value, 'click', function() {
-      infowindow.open(map.value, robotMarker.value)
-    })
-
-    // 지도 중심을 로봇 위치로 이동
-    map.value.setCenter(position)
-  }
-
-  // 로봇 선택 변경 시 마커 업데이트
-  watch(selectedRobot, () => {
-    updateRobotMarker()
-  }, { deep: true })
-
   // 카카오맵 스크립트 로드
   const loadKakaoMapScript = () => {
     const script = document.createElement('script')
@@ -327,6 +566,8 @@ const refreshRobotData = () => {
     script.onload = () => {
       window.kakao.maps.load(() => {
         initKakaoMap()
+        // 맵 초기화 후 위치 추적 시작
+        startLocationTracking()
       })
     }
     document.head.appendChild(script)
@@ -335,11 +576,23 @@ const refreshRobotData = () => {
   // Lifecycle
 onMounted(() => {
   loadKakaoMapScript()
-  startSSEConnection()
+  startAllStreamingConnections()
 })
 
 onUnmounted(() => {
-  stopSSEConnection()
+  stopLocationTracking()
+  stopAllStreamingConnections()
+  stopStreaming()
+  
+  // 이미지 URL 해제
+  if (currentStreamingImage.value) {
+    URL.revokeObjectURL(currentStreamingImage.value)
+  }
+  
+  // 재연결 타임아웃 정리
+  if (reconnectTimeout) {
+    clearTimeout(reconnectTimeout)
+  }
 })
   </script>
   
@@ -365,522 +618,193 @@ onUnmounted(() => {
     color: #ffffff;
   }
   
+  /* 지도와 스트리밍 카드 컨테이너 */
+  .map-streaming-container {
+    display: flex;
+    gap: 20px;
+    align-items: stretch;
+    margin-bottom: 20px;
+    height: calc(100vh - 120px);
+    min-height: 600px;
+  }
+  
   /* 지도 컨테이너 */
   .map-container {
-    width: 800px;
-    height: 600px;
+    flex: 2;
     background-color: #1a1f2e;
     border-radius: 12px;
     overflow: hidden;
-    margin-bottom: 20px;
-    align-self: center;
+    border: 1px solid #2a2f3e;
   }
 
-  .kakao-map {
-    width: 100%;
-    height: 100%;
+  /* 스트리밍 카드 컨테이너 */
+  .streaming-card-container {
+    flex: 1;
+    min-width: 350px;
+    max-width: 500px;
   }
-  
-  .map {
-    width: 100%;
-    height: 100%;
-    min-height: 500px;
-    position: relative;
-    background-color: #0f141f;
+
+  /* 스트리밍 카드 */
+  .streaming-card {
+    background-color: #1a1f2e !important;
+    border: 1px solid #2a2f3e !important;
+    border-radius: 12px !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
-  
-  .map-background {
-    width: 100%;
-    height: 100%;
-    position: relative;
-    background: linear-gradient(135deg, #1a1f2e 0%, #0f141f 100%);
+
+  .card-header {
+    background-color: #222738 !important;
+    border-bottom: 1px solid #2a2f3e !important;
+    padding: 16px 20px !important;
   }
-  
-  /* 도로 네트워크 */
-  .road-network {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-  }
-  
-  .road {
-    position: absolute;
-    background-color: #374151;
-    border-radius: 2px;
-  }
-  
-  .horizontal-road {
-    top: 50%;
-    left: 0;
-    width: 100%;
-    height: 4px;
-    transform: translateY(-50%);
-  }
-  
-  .vertical-road {
-    top: 0;
-    left: 50%;
-    width: 4px;
-    height: 100%;
-    transform: translateX(-50%);
-  }
-  
-  .diagonal-road {
-    top: 20%;
-    left: 20%;
-    width: 60%;
-    height: 4px;
-    transform: rotate(45deg);
-  }
-  
-  /* 건물들 */
-  .buildings {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-  }
-  
-  .building {
-    position: absolute;
+
+  .card-title {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 4px;
-    cursor: pointer;
-    transition: transform 0.3s ease;
-  }
-  
-  .building:hover {
-    transform: scale(1.1);
-  }
-  
-  .building-icon {
-    font-size: 20px;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
-  }
-  
-  .building-label {
-    font-size: 10px;
-    color: #b6bace;
-    text-align: center;
-    max-width: 80px;
-    line-height: 1.2;
-    background-color: rgba(0, 0, 0, 0.7);
-    padding: 2px 4px;
-    border-radius: 4px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  
-  /* 건물 타입별 색상 */
-  .gas-station .building-icon {
-    color: #f59e0b;
-  }
-  
-  .government .building-icon {
-    color: #3a57e8;
-  }
-  
-  .supermarket .building-icon {
-    color: #13c572;
-  }
-  
-  .apartment .building-icon {
-    color: #8b5cf6;
-  }
-  
-  .school .building-icon {
-    color: #ec4899;
-  }
-  
-  .river .building-icon {
-    color: #06b6d4;
-  }
-  
-  /* 로봇 위치 */
-  .robot-location {
-    position: absolute;
-    top: 30%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    z-index: 10;
-  }
-  
-  .robot-icon {
-    font-size: 24px;
-    color: #3a57e8;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
-  }
-  
-  .robot-label {
-    font-size: 12px;
-    color: #3a57e8;
+    gap: 8px;
+    font-size: 16px;
     font-weight: bold;
-    background-color: rgba(58, 87, 232, 0.2);
-    padding: 2px 6px;
-    border-radius: 4px;
-  }
-  
-  /* 사람 위치 */
-  .person-location {
-    position: absolute;
-    top: 70%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    z-index: 10;
-  }
-  
-  .person-icon {
-    font-size: 20px;
-    color: #13c572;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
-  }
-  
-  .person-label {
-    font-size: 12px;
-    color: #13c572;
-    font-weight: bold;
-    background-color: rgba(19, 197, 114, 0.2);
-    padding: 2px 6px;
-    border-radius: 4px;
-  }
-  
-  /* 연결선 */
-  .connection-line {
-    position: absolute;
-    top: 30%;
-    left: 50%;
-    width: 2px;
-    height: 40%;
-    background: linear-gradient(to bottom, #3a57e8, #13c572);
-    transform: translateX(-50%);
-    z-index: 5;
-  }
-  
-  /* 빨간 점들 */
-  .red-dot {
-    position: absolute;
-    width: 6px;
-    height: 6px;
-    background-color: #ff4757;
-    border-radius: 50%;
-    box-shadow: 0 0 4px rgba(255, 71, 87, 0.6);
-    animation: pulse 2s infinite;
-  }
-  
-  @keyframes pulse {
-    0% {
-      transform: scale(1);
-      opacity: 1;
-    }
-    50% {
-      transform: scale(1.5);
-      opacity: 0.7;
-    }
-    100% {
-      transform: scale(1);
-      opacity: 1;
-    }
-  }
-
-  /* 로봇 정보 패널 */
-  .robot-info-panel {
-    background-color: #1a1f2e;
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 20px;
-  }
-
-  .panel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-  }
-
-  .panel-title {
-    font-size: 18px;
-    font-weight: bold;
-    margin: 0;
     color: #ffffff;
   }
 
+  .card-content {
+    padding: 20px !important;
+    background-color: #1a1f2e !important;
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+  }
+
+  /* 로봇 선택기 */
   .robot-selector {
     display: flex;
-    gap: 12px;
+    gap: 8px;
     align-items: center;
   }
 
-  .connection-status {
-    margin-left: 8px;
-  }
-
   .robot-select {
-    min-width: 200px;
+    flex: 1;
   }
 
   .refresh-btn {
-    background-color: #3a57e8;
-    color: white;
+    min-width: 40px !important;
+    height: 40px !important;
   }
 
-  .robot-details {
-    background-color: #222738;
-    border-radius: 8px;
-    padding: 16px;
+  /* 연결 상태 */
+  .connection-status {
+    display: flex;
+    justify-content: center;
   }
 
-     .detail-grid {
-     display: grid;
-     grid-template-columns: 1fr 1fr;
-     gap: 20px;
-   }
-
-   .detail-item {
-     display: flex;
-     flex-direction: column;
-     gap: 8px;
-     padding: 16px;
-     background-color: #1a1f2e;
-     border-radius: 8px;
-     border-bottom: 2px solid #3a57e8;
-   }
-
-   .detail-label {
-     font-size: 12px;
-     color: #8a92a6;
-     font-weight: 400;
-     text-transform: uppercase;
-     letter-spacing: 0.5px;
-   }
-
-   .detail-value {
-     font-size: 16px;
-     font-weight: 600;
-     color: #ffffff;
-   }
-
-  .status-badge {
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 12px;
-    font-weight: bold;
+  /* 스트리밍 컨트롤 */
+  .streaming-controls {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
   }
 
-  .status-badge.working {
-    background-color: rgba(19, 197, 114, 0.2);
-    color: #13c572;
+  .control-btn {
+    flex: 1;
   }
 
-  .status-badge.waiting {
-    background-color: rgba(255, 215, 0, 0.2);
-    color: #ffd700;
+  /* 스트리밍 디스플레이 */
+  .streaming-display {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 300px;
   }
 
-  .status-badge.charging {
-    background-color: rgba(58, 87, 232, 0.2);
-    color: #3a57e8;
-  }
-
-  .status-badge.error {
-    background-color: rgba(255, 71, 87, 0.2);
-    color: #ff4757;
-  }
-
-  .status-badge.unknown {
-    background-color: rgba(138, 146, 166, 0.2);
-    color: #8a92a6;
-  }
-
-  .detail-value.online {
-    color: #13c572;
-  }
-
-  .detail-value.offline {
-    color: #ff4757;
-  }
-
-  .detail-value.available {
-    color: #13c572;
-  }
-
-  .detail-value.unavailable {
-    color: #ff4757;
-  }
-
-  .no-robot-selected {
+  .image-container {
+    flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 40px;
+    background-color: #222738;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .streaming-image {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .image-info {
+    padding: 8px;
+    background-color: rgba(0, 0, 0, 0.7);
+    color: #ffffff;
+    font-size: 12px;
+    width: 100%;
+    text-align: center;
+  }
+
+  .no-image {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: #222738;
+    border-radius: 8px;
     color: #8a92a6;
     text-align: center;
   }
 
-  .no-robot-selected p {
-    margin-top: 12px;
-    font-size: 16px;
+  .no-image p {
+    margin: 8px 0;
+    font-size: 14px;
   }
-  
-  /* 컨트롤 패널 */
-  .control-panel {
-    display: flex;
-    gap: 20px;
-    background-color: #222738;
-    border-radius: 12px;
-    padding: 20px;
-  }
-  
-  .panel-section {
-    flex: 1;
-  }
-  
-  .section-title {
-    font-size: 16px;
-    font-weight: bold;
-    margin: 0 0 12px 0;
-    color: #ffffff;
-  }
-  
-  .status-item {
+
+  /* 마지막 업데이트 */
+  .last-update {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 0;
-    border-bottom: 1px solid #2a2f3e;
-  }
-  
-  .status-label {
-    font-size: 14px;
-    color: #b6bace;
-  }
-  
-  .status-value {
-    font-size: 14px;
-    font-weight: 500;
-  }
-  
-  .status-value.online {
-    color: #13c572;
-  }
-  
-  .control-btn {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 8px 12px;
-    margin-bottom: 8px;
-    background-color: #374151;
-    border: none;
-    border-radius: 6px;
-    color: #ffffff;
     font-size: 12px;
-    cursor: pointer;
-    transition: background-color 0.3s ease;
-  }
-  
-  .control-btn:hover {
-    background-color: #3a57e8;
-  }
-
-  /* Vuetify 스타일 오버라이드 */
-  :deep(.v-select .v-field) {
-    background-color: #2a2f3e;
-    border-color: #3a3f4e;
-  }
-
-  :deep(.v-select .v-field__input) {
-    color: #ffffff;
-  }
-
-  :deep(.v-select .v-field__label) {
     color: #8a92a6;
   }
 
-  :deep(.v-btn) {
-    text-transform: none;
+  .update-label {
+    font-weight: 500;
   }
-  
+
+  .update-time {
+    color: #3a57e8;
+  }
+
+  /* 카카오맵 */
+  .kakao-map {
+    width: 100%;
+    height: 100%;
+  }
+
   /* 반응형 디자인 */
   @media (max-width: 768px) {
-    .control-panel {
+    .map-streaming-container {
       flex-direction: column;
-    }
-    
-    .map-container {
-      width: 100%;
-      height: 400px;
-    }
-    
-    .building-label {
-      font-size: 8px;
-      max-width: 60px;
-    }
-    
-    .robot-icon {
-      font-size: 20px;
-    }
-    
-    .person-icon {
-      font-size: 18px;
+      height: auto;
     }
 
-    .panel-header {
-      flex-direction: column;
-      gap: 12px;
-      align-items: stretch;
+    .streaming-card-container {
+      min-width: auto;
+      max-width: none;
     }
+  }
 
+  @media (max-width: 480px) {
     .robot-selector {
       flex-direction: column;
     }
 
-         .detail-grid {
-       grid-template-columns: 1fr 1fr;
-       gap: 12px;
-     }
-  }
-  
-  @media (max-width: 480px) {
-    .robot-position-page {
-      padding: 10px;
+    .streaming-controls {
+      flex-direction: column;
     }
-    
-    .page-title {
-      font-size: 20px;
-    }
-    
-    .control-panel {
-      padding: 15px;
-    }
-    
-    .map-container {
-      width: 100%;
-      height: 300px;
-    }
-
-         .robot-info-panel {
-       padding: 15px;
-     }
-
-     .detail-grid {
-       grid-template-columns: 1fr;
-       gap: 10px;
-     }
-
-     .detail-item {
-       padding: 12px;
-     }
   }
   </style>

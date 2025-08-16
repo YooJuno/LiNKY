@@ -2,12 +2,42 @@
     <div class="robot-status-page">
       <!-- 헤더 -->
       <div class="page-header">
-        
+        <h1 class="page-title">Robot Status</h1>
+        <div class="header-actions">
+          <button class="refresh-btn" @click="fetchRobotList" :disabled="isLoading">
+            <v-icon>mdi-refresh</v-icon>
+            새로고침
+          </button>
+        </div>
       </div>
-  
+
+
+
+      <!-- 로딩 상태 -->
+      <div v-if="isLoading" class="loading-container">
+        <div class="loading-spinner"></div>
+        <p class="loading-text">로봇 정보를 불러오는 중...</p>
+      </div>
+
+      <!-- 에러 상태 -->
+      <div v-else-if="error" class="error-container">
+        <div class="error-icon">
+          <v-icon>mdi-alert-circle</v-icon>
+        </div>
+        <h3 class="error-title">연결 오류</h3>
+        <p class="error-message">{{ error }}</p>
+        <div class="error-actions">
+          <button class="retry-btn" @click="fetchRobotList">
+            <v-icon>mdi-refresh</v-icon>
+            다시 시도
+          </button>
+        </div>
+      </div>
+
       <!-- 메인 컨텐츠 -->
-      <div class="main-content">
-        <!-- 3D 뷰포트 -->
+      <div v-else class="main-content">
+
+         <!-- 3D 뷰포트 -->
         <div class="viewport-container">
           <div class="viewport">
             <!-- 3D 자동차 모델 -->
@@ -33,103 +63,85 @@
             <div class="red-dot dot-3"></div>
           </div>
         </div>
-  
-        <!-- 컨트롤 패널 -->
-        <div class="control-panel">
-          <!-- Scale 섹션 -->
-          <div class="control-section">
-            <div class="section-header" @click="toggleSection('scale')">
-              <span class="section-title">Scale</span>
-              <i class="toggle-icon" :class="{ 'expanded': expandedSections.scale }">▶</i>
-            </div>
-            <div class="section-content" v-show="expandedSections.scale">
-              <!-- Scale 컨트롤들 -->
-            </div>
-          </div>
-  
-          <!-- Rotation 섹션 -->
-          <div class="control-section">
-            <div class="section-header" @click="toggleSection('rotation')">
-              <span class="section-title">Rotation</span>
-              <i class="toggle-icon" :class="{ 'expanded': expandedSections.rotation }">▶</i>
-            </div>
-            <div class="section-content" v-show="expandedSections.rotation">
-              <!-- Rotation 컨트롤들 -->
-            </div>
-          </div>
-  
-          <!-- Model 섹션 -->
-          <div class="control-section">
-            <div class="section-header" @click="toggleSection('model')">
-              <span class="section-title">Model</span>
-              <i class="toggle-icon" :class="{ 'expanded': expandedSections.model }">▶</i>
-            </div>
-            <div class="section-content" v-show="expandedSections.model">
-              <!-- Model 컨트롤들 -->
+
+
+        <!-- 로봇 목록 -->
+        <div class="robot-list-container">
+          <div class="robot-list-header">
+            <h2 class="robot-list-title">로봇 상태 목록</h2>
+            <div class="robot-stats">
+              <span class="stat-item">
+                <span class="stat-label">전체:</span>
+                <span class="stat-value">{{ robotList.length }}대</span>
+              </span>
+              <span class="stat-item">
+                <span class="stat-label">주행중:</span>
+                <span class="stat-value working">{{ workingCount }}대</span>
+              </span>
+              <span class="stat-item">
+                <span class="stat-label">대기중:</span>
+                <span class="stat-value waiting">{{ waitingCount }}대</span>
+              </span>
+              <span class="stat-item">
+                <span class="stat-label">오프라인:</span>
+                <span class="stat-value offline">{{ offlineCount }}대</span>
+              </span>
             </div>
           </div>
-  
-          <!-- Mode 섹션 -->
-          <div class="control-section">
-            <div class="section-header" @click="toggleSection('mode')">
-              <span class="section-title">Mode</span>
-              <i class="toggle-icon" :class="{ 'expanded': expandedSections.mode }">▼</i>
-            </div>
-            <div class="section-content" v-show="expandedSections.mode">
-              <!-- Showroom 체크박스 -->
-              <div class="control-item">
-                <label class="checkbox-label">
-                  <input type="checkbox" v-model="controls.showroom" class="control-checkbox">
-                  <span class="control-text">Showroom</span>
-                </label>
-              </div>
-  
-              <!-- Rotate 토글 -->
-              <div class="control-item">
-                <span class="control-text">Rotate</span>
-                <div class="toggle-switch" @click="toggleRotate">
-                  <div class="toggle-slider" :class="{ 'active': controls.rotate }"></div>
+
+          <div class="robot-grid">
+            <div 
+              v-for="robot in robotList" 
+              :key="robot.id" 
+              class="robot-card"
+              :class="getRobotCardClass(robot)"
+            >
+              <div class="robot-header">
+                <div class="robot-code">{{ robot.code }}</div>
+                <div class="robot-status" :class="getStatusClass(robot.status)">
+                  {{ robot.statusDisplayName }}
                 </div>
               </div>
-  
-              <!-- Color 피커 -->
-              <div class="control-item">
-                <span class="control-text">Color</span>
-                <input type="color" v-model="controls.color" class="color-picker">
+              
+              <div class="robot-details">
+                <div class="detail-item">
+                  <span class="detail-label">상태:</span>
+                  <span class="detail-value">{{ robot.statusDisplayName }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">충전시간:</span>
+                  <span class="detail-value">{{ robot.lastChargeTime }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">위치:</span>
+                  <span class="detail-value">{{ robot.locationDisplay }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">연결상태:</span>
+                  <span class="detail-value" :class="robot.online ? 'online' : 'offline'">
+                    {{ robot.online ? '온라인' : '오프라인' }}
+                  </span>
+                </div>
               </div>
-  
-              <!-- Intensity 슬라이더 -->
-              <div class="control-item">
-                <span class="control-text">Intensity</span>
-                <input 
-                  type="range" 
-                  v-model="controls.intensity" 
-                  min="0" 
-                  max="100" 
-                  class="intensity-slider"
-                >
-              </div>
-  
-              <!-- 버튼들 -->
-              <div class="control-buttons">
-                <button class="control-btn" @click="randomPosition">Random Position</button>
-                <button class="control-btn" @click="randomColor">Random Color</button>
-                <button class="control-btn" @click="reset">Reset</button>
-              </div>
+
+              
             </div>
           </div>
         </div>
+
+       
+  
+        
       </div>
   
       <!-- 하단 버튼 -->
-      <div class="bottom-controls">
-        <button class="close-btn">Close Co</button>
-      </div>
+      
     </div>
   </template>
   
   <script setup>
-  import { ref } from 'vue'
+  import { ref, onMounted, computed } from 'vue'
+  import { getRobotList } from '@/api/examples'
   
   // Reactive data
   const expandedSections = ref({
@@ -138,7 +150,67 @@
     model: false,
     mode: true
   })
+  const robotList = ref([])
+  const isLoading = ref(false)
+  const error = ref(null)
+
+  // Computed properties
+  const workingCount = computed(() => 
+    robotList.value.filter(robot => robot.status === 'WORKING').length
+  )
   
+  const waitingCount = computed(() => 
+    robotList.value.filter(robot => robot.status === 'WAITING').length
+  )
+  
+  const offlineCount = computed(() => 
+    robotList.value.filter(robot => !robot.online).length
+  )
+
+  const fetchRobotList = async () => {
+    isLoading.value = true
+    error.value = null
+    
+    try {
+      const response = await getRobotList()
+      
+      if (response.result === 'success' && response.data) {
+        robotList.value = response.data
+        console.log('로봇 목록 조회 성공:', robotList.value)
+      } else if (response.result === 'error') {
+        // API에서 반환된 에러 처리
+        error.value = response.error?.message || '로봇 목록을 불러올 수 없습니다.'
+        console.error('API 에러:', response.error)
+      } else {
+        error.value = '로봇 목록을 불러올 수 없습니다.'
+      }
+    } catch (err) {
+      console.error('로봇 목록 조회 오류:', err)
+      error.value = err.message || '로봇 목록 조회에 실패했습니다.'
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  // 헬퍼 메서드들
+  const getRobotCardClass = (robot) => {
+    return {
+      'working': robot.status === 'WORKING',
+      'waiting': robot.status === 'WAITING',
+      'offline': !robot.online
+    }
+  }
+
+  const getStatusClass = (status) => {
+    return {
+      'status-working': status === 'WORKING',
+      'status-waiting': status === 'WAITING'
+    }
+  }
+
+  
+
+
   const controls = ref({
     showroom: true,
     rotate: true,
@@ -173,6 +245,10 @@
       intensity: 75
     }
   }
+
+  onMounted(() => {
+    fetchRobotList()
+  })
   </script>
   
   <style scoped>
@@ -187,7 +263,13 @@
   
   /* 헤더 */
   .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     margin-bottom: 20px;
+    padding: 20px;
+    background-color: #1a1f2e;
+    border-radius: 12px;
   }
   
   .page-title {
@@ -196,6 +278,132 @@
     margin: 0;
     color: #ffffff;
   }
+
+  .header-actions {
+    display: flex;
+    gap: 12px;
+  }
+
+  .refresh-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: linear-gradient(135deg, #3a57e8, #5c7cfa);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.3s ease;
+  }
+
+  .refresh-btn:hover:not(:disabled) {
+    background: linear-gradient(135deg, #4a67f8, #6c8cfa);
+    transform: translateY(-2px);
+  }
+
+  .refresh-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* 로딩 상태 */
+  .loading-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 400px;
+    gap: 20px;
+  }
+
+  .loading-spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #2a2f3e;
+    border-top: 4px solid #3a57e8;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  .loading-text {
+    color: #8a92a6;
+    font-size: 16px;
+  }
+
+  /* 에러 상태 */
+  .error-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 400px;
+    gap: 20px;
+    text-align: center;
+  }
+
+  .error-icon {
+    font-size: 48px;
+    color: #ff6b6b;
+  }
+
+  .error-title {
+    font-size: 24px;
+    color: #ffffff;
+    margin: 0;
+  }
+
+  .error-message {
+    color: #8a92a6;
+    font-size: 16px;
+    margin: 0;
+  }
+
+  .error-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .retry-btn, .demo-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.3s ease;
+  }
+
+  .retry-btn {
+    background: linear-gradient(135deg, #3a57e8, #5c7cfa);
+    color: white;
+  }
+
+  .retry-btn:hover {
+    background: linear-gradient(135deg, #4a67f8, #6c8cfa);
+    transform: translateY(-2px);
+  }
+
+  .demo-btn {
+    background: #2a2f3e;
+    color: #b6bace;
+    border: 2px solid #3a57e8;
+  }
+
+  .demo-btn:hover {
+    background: #3a57e8;
+    color: white;
+    transform: translateY(-2px);
+  }
   
   /* 메인 컨텐츠 */
   .main-content {
@@ -203,6 +411,260 @@
     flex: 1;
     gap: 20px;
     margin-bottom: 20px;
+  }
+
+  /* 로봇 목록 */
+  .robot-list-container {
+    flex: 0.67;
+    background-color: #1a1f2e;
+    border-radius: 12px;
+    padding: 20px;
+    
+  }
+
+  .robot-list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #2a2f3e;
+  }
+
+  .robot-list-title {
+    font-size: 20px;
+    font-weight: bold;
+    color: #ffffff;
+    margin: 0;
+  }
+
+  .robot-stats {
+    display: flex;
+    gap: 16px;
+  }
+
+  .stat-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+  }
+
+  .stat-label {
+    color: #8a92a6;
+  }
+
+  .stat-value {
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .stat-value.working {
+    color: #ffffff;
+  }
+
+  .stat-value.waiting {
+    color: #ffffff;
+  }
+
+  .stat-value.offline {
+    color: #ffffff;
+  }
+
+  .robot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+
+  .robot-card {
+    background-color: #222738;
+    border-radius: 12px;
+    padding: 16px;
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+  }
+
+  .robot-card.working {
+    border-color: #13c572;
+  }
+
+  .robot-card.waiting {
+    border-color: #f59e0b;
+  }
+
+  .robot-card.offline {
+    border-color: #ff6b6b;
+  }
+
+  .robot-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  }
+
+  .robot-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .robot-code {
+    font-size: 18px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+
+  .robot-status {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+  }
+
+  .status-working {
+    background-color: #13c572;
+    color: white;
+  }
+
+  .status-waiting {
+    background-color: #f59e0b;
+    color: white;
+  }
+
+  .robot-details {
+    margin-bottom: 16px;
+  }
+
+  .detail-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 14px;
+  }
+
+  .detail-label {
+    color: #8a92a6 !important;
+    text-shadow: 0 0 1px rgba(138, 146, 166, 0.3);
+  }
+
+  .detail-value {
+    color: #ffffff !important;
+    font-weight: 500;
+    text-shadow: 0 0 1px rgba(255, 255, 255, 0.3);
+  }
+
+  .detail-value.online {
+    color: #ffffff;
+  }
+
+  .detail-value.offline {
+    color: #ffffff;
+  }
+
+  .detail-value.movement-unknown {
+    color: #8a92a6;
+  }
+
+  .detail-value.movement-offline {
+    color: #ff6b6b;
+  }
+
+  .robot-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .action-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: all 0.3s ease;
+  }
+
+  .view-btn {
+    background-color: #3a57e8;
+    color: white;
+  }
+
+  .view-btn:hover {
+    background-color: #4a67f8;
+  }
+
+  .control-btn {
+    background-color: #2a2f3e;
+    color: #b6bace;
+    border: 1px solid #3a57e8;
+  }
+
+  .control-btn:hover {
+    background-color: #3a57e8;
+    color: white;
+  }
+
+  /* 반응형 디자인 */
+  @media (max-width: 1200px) {
+    .main-content {
+      flex-direction: column;
+    }
+
+    .robot-grid {
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    }
+  }
+
+  @media (max-width: 768px) {
+    .page-header {
+      flex-direction: column;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .robot-list-header {
+      flex-direction: column;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .robot-stats {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .robot-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .error-actions {
+      flex-direction: column;
+      width: 100%;
+    }
+
+    .retry-btn, .demo-btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .robot-card {
+      padding: 12px;
+    }
+
+    .robot-actions {
+      flex-direction: column;
+    }
+
+    .action-btn {
+      width: 100%;
+      justify-content: center;
+    }
   }
   
   /* 3D 뷰포트 */

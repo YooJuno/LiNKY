@@ -81,7 +81,7 @@
   
   <script setup>
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import { defineProps, defineEmits } from 'vue'
+
 
 const props = defineProps({
   isVisible: {

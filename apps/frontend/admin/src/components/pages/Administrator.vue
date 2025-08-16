@@ -10,19 +10,60 @@
               <button class="card-title-btn robot-status-btn" @click="goToRobotStatus">Robot Status</button>
             </div>
             <div class="card-content">
-              <div class="robot-container">
-                <div class="robot-item">
-                  <div class="robot-info">
-                    <span class="robot-id">RB-001</span>
-                    <span class="robot-location">Location: Zone A</span>
-                    <span class="robot-order">Order: #5687</span>
+              <div class="robot-status-container">
+                <!-- 로봇 통계 -->
+                <div class="robot-stats">
+                  <div class="stat-item">
+                    <span class="stat-label">전체:</span>
+                    <span class="stat-value">{{ robotList.length }}대</span>
+                  </div>
+                  <div class="stat-item">
+                    <span class="stat-label">주행중:</span>
+                    <span class="stat-value working">{{ workingCount }}대</span>
+                  </div>
+                  <div class="stat-item">
+                    <span class="stat-label">대기중:</span>
+                    <span class="stat-value waiting">{{ waitingCount }}대</span>
+                  </div>
+                  <div class="stat-item">
+                    <span class="stat-label">오프라인:</span>
+                    <span class="stat-value offline">{{ offlineCount }}대</span>
                   </div>
                 </div>
-                <div class="robot-item">
-                  <div class="robot-info">
-                    <span class="robot-id">RB-002</span>
-                    <span class="robot-location">Location: Zone B</span>
-                    <span class="robot-order">Order: #4487</span>
+                
+                <!-- 로봇 목록 -->
+                <div class="robot-list">
+                  <div 
+                    v-for="robot in robotList.slice(0, 3)" 
+                    :key="robot.id" 
+                    class="robot-item"
+                    :class="getRobotItemClass(robot)"
+                  >
+                    <div class="robot-info">
+                      <div class="robot-code">{{ robot.code }}</div>
+                      <div class="robot-status" :class="getStatusClass(robot.status)">
+                        {{ robot.statusDisplayName }}
+                      </div>
+                    </div>
+                    <div class="robot-details">
+                      <div class="detail-row">
+                        <span class="detail-label">위치:</span>
+                        <span class="detail-value">{{ robot.locationDisplay }}</span>
+                      </div>
+                      <div class="detail-row">
+                        <span class="detail-label">연결:</span>
+                        <span class="detail-value" :class="robot.online ? 'online' : 'offline'">
+                          {{ robot.online ? '온라인' : '오프라인' }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  
+                  
+                  <!-- 로봇이 없을 때 -->
+                  <div v-if="robotList.length === 0" class="no-robots">
+                    <span>로봇 정보가 없습니다.</span>
                   </div>
                 </div>
               </div>
@@ -37,16 +78,19 @@
             <div class="card-content">
               <div class="log-table">
                 <div class="log-header">
-                  <span class="log-col"></span>
                   <span class="log-col">order</span>
                   <span class="log-col">date</span>
                   <span class="log-col">status</span>
                 </div>
-                <div class="log-row" v-for="i in 5" :key="i">
-                  <input type="checkbox" class="log-checkbox" />
-                  <span class="log-order">&{{ i }}</span>
-                  <span class="log-date">Dec 30, 10:24 AM</span>
-                  <span class="log-status">End</span>
+                <div class="log-rows-container">
+                  <div class="log-row" v-for="(log, index) in recentLogs" :key="index">
+                    <span class="log-order">{{ log.order }}</span>
+                    <span class="log-date">{{ formatLogDate(log.date) }}</span>
+                    <span class="log-status" :class="log.status.toLowerCase()">{{ log.status }}</span>
+                  </div>
+                  <div v-if="recentLogs.length === 0" class="no-logs">
+                    <span>로그 데이터가 없습니다.</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -145,7 +189,7 @@
                   :colors="chartColors"
                   :yAxisMax="160"
                   :yAxisStep="40"
-                  height="180"
+                  height="250"
                 />
               </div>
             </div>
@@ -185,19 +229,26 @@
   </template>
   
   <script setup>
-  import { ref } from 'vue'
+  import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import BarChart from '../chart/BarChart.vue'
 import ChatModal from '../modal/ChatModal.vue'
 import ChatCard from '../parts/ChatCard.vue'
+import { getLogs, getRobotList } from '../../api/examples'
   const router = useRouter()
   
   // Reactive data
-  const chartData = ref([65, 85, 120, 95, 140, 110, 90])
-  const chartCategories = ref(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-  const chartColors = ref(['#1e40af'])
-  const isModalVisible = ref(false)
-  const selectedOrderNumber = ref('')
+const chartData = ref([65, 85, 120, 95, 140, 110, 90])
+const chartCategories = ref(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+const chartColors = ref(['#1e40af'])
+const isModalVisible = ref(false)
+const selectedOrderNumber = ref('')
+const recentLogs = ref([])
+const isLoadingLogs = ref(false)
+
+// 로봇 관련 데이터
+const robotList = ref([])
+const isLoadingRobots = ref(false)
   
 
   // Methods
@@ -221,28 +272,175 @@ import ChatCard from '../parts/ChatCard.vue'
   
   const goToDashboardDetail = () => {
     // Dashboard 상세페이지로 이동
-    router.push('/admin/dashboard-detail')
+    router.push('/dashboard-detail')
   }
   
   const goToLikes = () => {
     // Likes 페이지로 이동
-    router.push('/admin/likes')
+    router.push('/likes')
   }
   
   const goToLog = () => {
     // Log 페이지로 이동
-    router.push('/admin/log')
+    router.push('/log')
   }
   
   const goToRobotStatus = () => {
     // Robot Status 페이지로 이동
-    router.push('/admin/robot-status')
+    router.push('/robot-status')
   }
   
   const goToRobotPosition = () => {
-    // Robot Position 페이지로 이동
-    router.push('/admin/robot-position')
+  // Robot Position 페이지로 이동
+  router.push('/robot-position')
+}
+
+// 로봇 관련 computed properties
+const workingCount = computed(() => 
+  robotList.value.filter(robot => robot.status === 'WORKING').length
+)
+
+const waitingCount = computed(() => 
+  robotList.value.filter(robot => robot.status === 'WAITING').length
+)
+
+const offlineCount = computed(() => 
+  robotList.value.filter(robot => !robot.online).length
+)
+
+// 로봇 관련 헬퍼 메서드들
+const getRobotItemClass = (robot) => {
+  return {
+    'working': robot.status === 'WORKING',
+    'waiting': robot.status === 'WAITING',
+    'offline': !robot.online
   }
+}
+
+const getStatusClass = (status) => {
+  return {
+    'status-working': status === 'WORKING',
+    'status-waiting': status === 'WAITING'
+  }
+}
+
+// 로봇 목록 가져오기
+const fetchRobotList = async () => {
+  try {
+    isLoadingRobots.value = true
+    const response = await getRobotList()
+    
+    if (response.result === 'success' && response.data) {
+      robotList.value = response.data
+      console.log('로봇 목록 조회 성공:', robotList.value)
+    } else if (response.result === 'error') {
+      console.error('로봇 목록 API 에러:', response.error)
+      // 테스트용 더미 데이터 추가
+      robotList.value = [
+        { id: 1, code: 'ROBOT_001', status: 'WORKING', statusDisplayName: '주행중', locationDisplay: '37.529100, 126.935700', online: true },
+        { id: 2, code: 'ROBOT_002', status: 'WORKING', statusDisplayName: '주행중', locationDisplay: '위치 정보 없음', online: false },
+        { id: 3, code: 'ROBOT_003', status: 'WAITING', statusDisplayName: '대기중', locationDisplay: '위치 정보 없음', online: false },
+        { id: 4, code: 'ROBOT_004', status: 'WAITING', statusDisplayName: '대기중', locationDisplay: '37.520000, 126.920000', online: true },
+        { id: 5, code: 'ROBOT_005', status: 'WORKING', statusDisplayName: '주행중', locationDisplay: '37.540000, 126.940000', online: true },
+        { id: 6, code: 'ROBOT_006', status: 'WAITING', statusDisplayName: '대기중', locationDisplay: '위치 정보 없음', online: false },
+        { id: 7, code: 'ROBOT_007', status: 'WORKING', statusDisplayName: '주행중', locationDisplay: '37.530000, 126.930000', online: true }
+      ]
+    } else {
+      robotList.value = []
+    }
+  } catch (err) {
+    console.error('로봇 목록 조회 오류:', err)
+    robotList.value = []
+  } finally {
+    isLoadingRobots.value = false
+  }
+}
+
+// 10초마다 자동으로 로그 데이터를 가져오는 인터벌
+let logInterval = null
+
+// 로그 데이터 가져오기
+const fetchRecentLogs = async () => {
+  try {
+    isLoadingLogs.value = true
+    const result = await getLogs()
+    
+    if (result.result === 'success' && result.data) {
+      // 최근 5개의 로그만 표시
+      const logs = result.data.slice(0, 5).map(log => {
+        // state에 따라 date 설정
+        let dateValue = ''
+        if (log.state === 'DELIVERED') {
+          dateValue = log.endTime || ''
+        } else if (log.state === 'DELIVERING') {
+          dateValue = log.startTime || ''
+        } else {
+          dateValue = log.startTime || log.endTime || ''
+        }
+        
+        return {
+          order: log.orderCode || '',
+          date: dateValue,
+          status: log.state || ''
+        }
+      })
+      
+      recentLogs.value = logs
+    }
+  } catch (error) {
+    console.error('로그 데이터 조회 실패:', error)
+    recentLogs.value = []
+  } finally {
+    isLoadingLogs.value = false
+  }
+}
+
+// 로그 날짜 포맷팅
+const formatLogDate = (dateString) => {
+  if (!dateString) return 'N/A'
+  
+  try {
+    const date = new Date(dateString)
+    const now = new Date()
+    const diffMs = now - date
+    const diffMins = Math.floor(diffMs / (1000 * 60))
+    
+    if (diffMins < 1) return '방금 전'
+    if (diffMins < 60) return `${diffMins}분 전`
+    if (diffMins < 1440) return `${Math.floor(diffMins / 60)}시간 전`
+    
+    return date.toLocaleDateString('ko-KR', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  } catch (error) {
+    return 'N/A'
+  }
+}
+
+// 컴포넌트 마운트 시 로그 데이터 조회 및 자동 업데이트 시작
+onMounted(() => {
+  fetchRecentLogs()
+  fetchRobotList()
+  
+  // 10초마다 자동으로 로그 데이터 업데이트
+  logInterval = setInterval(() => {
+    console.log('🔄 10초마다 로그 데이터 자동 업데이트...')
+    fetchRecentLogs()
+    fetchRobotList()
+  }, 10000) // 10초 = 10000ms
+})
+
+// 컴포넌트 언마운트 시 인터벌 정리
+onUnmounted(() => {
+  if (logInterval) {
+    clearInterval(logInterval)
+    logInterval = null
+    console.log('🧹 로그 자동 업데이트 인터벌 정리 완료')
+  }
+})
 
   
   </script>
@@ -250,14 +448,35 @@ import ChatCard from '../parts/ChatCard.vue'
   <style scoped>
   .dashboard-content {
     width: 100%;
-    height: 100%;
-    padding: 20px;
+    min-height: 100%;
+    padding-top: 20px;
+    overflow-y: auto; /* 세로 스크롤 허용 */
+  }
+
+  /* 전체 페이지 스크롤바 스타일링 */
+  .dashboard-content::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .dashboard-content::-webkit-scrollbar-track {
+    background: #1a1f2e;
+    border-radius: 4px;
+  }
+
+  .dashboard-content::-webkit-scrollbar-thumb {
+    background: #4a4f5e;
+    border-radius: 4px;
+  }
+
+  .dashboard-content::-webkit-scrollbar-thumb:hover {
+    background: #5a5f6e;
   }
   
   .cards-container {
     display: flex;
     flex-direction: column;
     gap: 20px;
+    min-height: 100%;
   }
   
   .top-cards, .middle-cards, .bottom-cards {
@@ -271,7 +490,7 @@ import ChatCard from '../parts/ChatCard.vue'
     border-radius: 12px;
     padding: 24px;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    min-height: 280px;
+    min-height: 320px; /* 최소 높이로 변경 */
     display: flex;
     flex-direction: column;
   }
@@ -394,73 +613,280 @@ import ChatCard from '../parts/ChatCard.vue'
   
 
   
-  .robot-item {
+  /* Robot Status 카드 스타일 */
+  .robot-status-container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+    overflow: hidden; /* 스크롤을 위한 설정 */
+  }
+  
+  .robot-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
     padding: 12px;
     background-color: #2a2f3e;
     border-radius: 8px;
-    margin-bottom: 12px;
+  }
+  
+  .stat-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+  
+  .stat-label {
+    color: #8a92a6;
+  }
+  
+  .stat-value {
+    font-weight: bold;
+    color: #ffffff;
+  }
+  
+  .stat-value.working {
+    color: #13c572;
+  }
+  
+  .stat-value.waiting {
+    color: #f59e0b;
+  }
+  
+  .stat-value.offline {
+    color: #ff6b6b;
+  }
+  
+  .robot-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 4px; /* 스크롤바 공간 확보 */
+    max-height: 200px; /* 최대 높이 제한으로 스크롤 강제 */
+  }
+  
+  /* 스크롤바 스타일링 */
+  .robot-list::-webkit-scrollbar {
+    width: 6px;
+  }
+  
+  .robot-list::-webkit-scrollbar-track {
+    background: #2a2f3e;
+    border-radius: 3px;
+  }
+  
+  .robot-list::-webkit-scrollbar-thumb {
+    background: #4a4f5e;
+    border-radius: 3px;
+  }
+  
+  .robot-list::-webkit-scrollbar-thumb:hover {
+    background: #5a5f6e;
+  }
+  
+  .robot-item {
+    padding: 10px;
+    background-color: #2a2f3e;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    transition: all 0.3s ease;
+  }
+  
+  .robot-item.working {
+    border-color: #13c572;
+  }
+  
+  .robot-item.waiting {
+    border-color: #f59e0b;
+  }
+  
+  .robot-item.offline {
+    border-color: #ff6b6b;
   }
   
   .robot-item:hover {
-    background-color: #3a57e8;;
+    background-color: #3a3f4e;
+    transform: translateY(-1px);
   }
   
   .robot-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  
+  .robot-code {
+    font-weight: bold;
+    color: #ffffff;
+    font-size: 14px;
+  }
+  
+  .robot-status {
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: bold;
+  }
+  
+  .status-working {
+    background-color: #13c572;
+    color: white;
+  }
+  
+  .status-waiting {
+    background-color: #f59e0b;
+    color: white;
+  }
+  
+  .robot-details {
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
   
-  .robot-id {
-    font-weight: bold;
-    color: #b6bace;
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
   }
   
-  .robot-location, .robot-order {
-    font-size: 14px;
+  .detail-label {
     color: #8a92a6;
+  }
+  
+  .detail-value {
+    color: #ffffff;
+  }
+  
+  .detail-value.online {
+    color: #13c572;
+  }
+  
+  .detail-value.offline {
+    color: #ff6b6b;
+  }
+  
+  .more-robots {
+    text-align: center;
+    padding: 8px;
+    color: #8a92a6;
+    font-size: 12px;
+    background-color: #2a2f3e;
+    border-radius: 6px;
+  }
+  
+  .no-robots {
+    text-align: center;
+    padding: 20px;
+    color: #8a92a6;
+    font-size: 14px;
   }
   
   .log-table {
     width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; /* 스크롤을 위한 설정 */
   }
   
   .log-header {
     display: grid;
-    grid-template-columns: 30px 1fr 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 12px;
     padding: 8px 0;
     border-bottom: 1px solid #2a2f3e;
     font-weight: bold;
     font-size: 14px;
+    flex-shrink: 0; /* 헤더 고정 */
   }
-  
+
+  .log-rows-container {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 4px; /* 스크롤바 공간 확보 */
+    max-height: 200px; /* 최대 높이 제한으로 스크롤 강제 */
+  }
+
   .log-row {
     display: grid;
-    grid-template-columns: 30px 1fr 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 12px;
     padding: 8px 0;
     border-radius: 6px;
     align-items: center;
     font-size: 14px;
   }
-  
+
   .log-row:hover {
-    background-color: #3a57e8;
+    background-color: #2a2f3e;
   }
-  
-  .log-checkbox {
-    width: 16px;
-    height: 16px;
+
+  .log-order {
+    font-weight: 500;
+    color: #3a57e8;
   }
-  
+
+  .log-date {
+    color: #8a92a6;
+    font-size: 13px;
+  }
+
   .log-status {
-    background-color: #13c572;
-    color: white;
     padding: 4px 8px;
     border-radius: 4px;
     font-size: 12px;
+    font-weight: 500;
     width: fit-content;
+  }
+
+  .log-status.delivered {
+    background-color: #13c572;
+    color: white;
+  }
+
+  .log-status.delivering {
+    background-color: #3a57e8;
+    color: white;
+  }
+
+  .log-status.error {
+    background-color: #ff4757;
+    color: white;
+  }
+
+  .no-logs {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    color: #8a92a6;
+    font-size: 14px;
+  }
+
+  /* 로그 테이블 스크롤바 스타일링 */
+  .log-rows-container::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .log-rows-container::-webkit-scrollbar-track {
+    background: #2a2f3e;
+    border-radius: 3px;
+  }
+
+  .log-rows-container::-webkit-scrollbar-thumb {
+    background: #4a4f5e;
+    border-radius: 3px;
+  }
+
+  .log-rows-container::-webkit-scrollbar-thumb:hover {
+    background: #5a5f6e;
   }
   
 
@@ -617,6 +1043,27 @@ import ChatCard from '../parts/ChatCard.vue'
     flex-direction: column;
     gap: 8px;
     flex: 1;
+    overflow-y: auto;
+    padding-right: 4px; /* 스크롤바 공간 확보 */
+  }
+
+  /* 리뷰 미리보기 스크롤바 스타일링 */
+  .preview-list::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .preview-list::-webkit-scrollbar-track {
+    background: #2a2f3e;
+    border-radius: 3px;
+  }
+
+  .preview-list::-webkit-scrollbar-thumb {
+    background: #4a4f5e;
+    border-radius: 3px;
+  }
+
+  .preview-list::-webkit-scrollbar-thumb:hover {
+    background: #5a5f6e;
   }
   
   .preview-item {
@@ -655,14 +1102,13 @@ import ChatCard from '../parts/ChatCard.vue'
   .chart-container {
     height: 100%;
     width: 100%;
-    min-height: 200px;
     display: flex;
     flex-direction: column;
   }
   
   .map-container {
     position: relative;
-    height: 200px;
+    height: 100%;
     background-color: #2a2f3e;
     border-radius: 8px;
     padding: 16px;

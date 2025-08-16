@@ -76,18 +76,44 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getLogs } from '../../api/examples'
 // Reactive data
 const currentPage = ref(1)
 const totalPages = ref(5)
 const statusFilter = ref('최근 순')
 
+// 10초마다 자동으로 로그 데이터를 가져오는 인터벌
+let logInterval = null
+
 const fetchLogData = async () => {
   try {
     const result = await getLogs()
     console.log('API 응답:', result)
     console.log('로그 데이터:', result.data)
+    
+    // API 응답 데이터를 logData 형식에 맞게 변환
+    if (result.result === 'success' && result.data) {
+      logData.value = result.data.map(log => {
+        // state에 따라 date 설정
+        let dateValue = ''
+        if (log.state === 'DELIVERED') {
+          dateValue = log.endTime || ''
+        } else if (log.state === 'DELIVERING') {
+          dateValue = log.startTime || ''
+        } else {
+          dateValue = log.startTime || log.endTime || ''
+        }
+        
+        return {
+          order: log.orderCode || '',
+          date: dateValue,
+          status: log.state || '',
+          selected: false,
+          timestamp: dateValue ? new Date(dateValue) : new Date()
+        }
+      })
+    }
   } catch (error) {
     console.error('로그 데이터 조회 실패:', error)
   }
@@ -210,9 +236,24 @@ const changePage = (page) => {
   }
 }
 
-// 컴포넌트 마운트 시 로그 데이터 조회
+// 컴포넌트 마운트 시 로그 데이터 조회 및 자동 업데이트 시작
 onMounted(() => {
   fetchLogData()
+  
+  // 10초마다 자동으로 로그 데이터 업데이트
+  logInterval = setInterval(() => {
+    console.log('🔄 10초마다 로그 데이터 자동 업데이트...')
+    fetchLogData()
+  }, 10000) // 10초 = 10000ms
+})
+
+// 컴포넌트 언마운트 시 인터벌 정리
+onUnmounted(() => {
+  if (logInterval) {
+    clearInterval(logInterval)
+    logInterval = null
+    console.log('🧹 로그 자동 업데이트 인터벌 정리 완료')
+  }
 })
 </script>
 

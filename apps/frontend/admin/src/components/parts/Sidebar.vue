@@ -57,10 +57,19 @@
           <v-icon class="nav-icon">mdi-cog</v-icon>
           <span>Settings</span>
         </div>
-        <div class="nav-item">
-          <v-icon class="nav-icon">mdi-power</v-icon>
-          <span>Power</span>
-        </div>
+                 <div class="nav-item" @click="handleLogout" :class="{ 'logging-out': isLoggingOut }">
+           <div class="nav-icon">
+             <v-progress-circular
+               v-if="isLoggingOut"
+               indeterminate
+               size="18"
+               width="2"
+               color="white"
+             ></v-progress-circular>
+             <v-icon v-else>mdi-power-off</v-icon>
+           </div>
+           <span>{{ isLoggingOut ? '로그아웃 중...' : 'Power' }}</span>
+         </div>
       </div>
     </div>
   </template>
@@ -68,7 +77,8 @@
   <script setup>
   import { ref } from 'vue'
   import { useRouter } from 'vue-router'
-  import { defineEmits } from 'vue'
+  import { logout } from '@/api/examples.js'
+ 
   import SettingsModal from './SettingsModal.vue'
   
   const router = useRouter()
@@ -87,12 +97,9 @@ const routes = {
   'dashboard': `${prefix}/dashboard-detail`,
   'robot-status': `${prefix}/robot-status`,
   'likes': `${prefix}/likes`,
-  'chat': `${prefix}/chat`,
-  'calendar': `${prefix}/calendar`,
   'system-logs': `${prefix}/log`,
-  'driving-stream': `${prefix}/webrtc-test`,
   'robot-position': `${prefix}/robot-position`,
-  'main': `${prefix}/main`
+  'main': `${prefix}/`
 }
 
 // 메뉴 클릭 핸들러
@@ -106,15 +113,33 @@ const setActiveMenu = (menu) => {
   }
 }
 
-// 필요한 경우 개별 메뉴 함수들
-const goToDashboard = () => setActiveMenu('dashboard')
-const goToRobotStatus = () => setActiveMenu('robot-status')
-const goToLikes = () => setActiveMenu('likes')
-const goToChat = () => setActiveMenu('chat')
-const goToCalendar = () => setActiveMenu('calendar')
-const goToSystemLogs = () => setActiveMenu('system-logs')
-const goToDrivingStream = () => setActiveMenu('driving-stream')
-const goToRobotPosition = () => setActiveMenu('robot-position')
+// 로그아웃 상태
+const isLoggingOut = ref(false)
+
+// 로그아웃 핸들러
+const handleLogout = async () => {
+  if (isLoggingOut.value) return // 중복 실행 방지
+  
+  try {
+    isLoggingOut.value = true
+    console.log('로그아웃 시도 중...')
+    
+    // 로그아웃 API 호출
+    await logout()
+    
+    console.log('로그아웃 성공')
+    
+    // 히스토리 교체로 로그인 페이지 이동 (보안상 안전)
+    router.replace('Login')
+    
+  } catch (error) {
+    console.error('로그아웃 실패:', error)
+    
+    // 에러가 발생해도 히스토리 교체로 이동
+    router.replace('Login')
+  }
+  // finally 블록 제거 - 페이지 이동 후에는 로딩 상태를 유지할 필요 없음
+}
 
 // Settings 모달 열기
 const openSettings = () => {
@@ -163,10 +188,20 @@ const openSettings = () => {
     transition: all 0.3s ease;
   }
   
-  .nav-item:hover {
-    background-color: #4774b6;
-    transform: translateX(5px);
-  }
+     .nav-item:hover {
+     background-color: #4774b6;
+     transform: translateX(5px);
+   }
+   
+   .nav-item.logging-out {
+     opacity: 0.7;
+     cursor: not-allowed;
+     pointer-events: none;
+   }
+   
+   .nav-item.logging-out:hover {
+     transform: none;
+   }
   
 
   

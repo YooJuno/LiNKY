@@ -167,68 +167,71 @@ import { setSession, setSessionExpiry } from '../../api/sessionUtils.js'
     errorMessage.value = ''
     successMessage.value = ''
     
-         try {
-       // API 호출 (examples.js의 login 함수 사용)
-       const data = await login(formData.value.email, formData.value.password)
-   
-       // 백엔드 응답 구조에 따른 성공 처리
-       if (data.result === 'success' && data.data?.success) {
-         // 로그인 성공
-         showSuccess(data.data.message || '로그인 성공! 관리자 페이지로 이동합니다.')
-         
-         // 로그인 정보 저장 (Remember me 체크 시)
-         if (formData.value.rememberMe) {
-           localStorage.setItem('adminEmail', formData.value.email)
-         }
-         
-         // 세션 정보 저장
-         setSession(formData.value.email, formData.value.rememberMe)
-         
-         // 세션 만료 시간 설정 (30분)
-         setSessionExpiry(30)
-         
-         // 로그인 성공 시 세션 상태 업데이트
-         console.log('세션 방식 로그인 성공')
-         
-         // 즉시 페이지 이동 (UX 개선)
-         setTimeout(() => {
-           router.push('/admin/main')
-         }, 500)
-       } else {
-         // 백엔드에서 성공 응답이지만 로그인 실패인 경우
-         const errorMessage = data.data?.message || '로그인에 실패했습니다.'
-         showError(errorMessage)
-       }
-       
-     } catch (error) {
-       console.error('로그인 오류:', error)
-       
-       // 에러 처리
-       if (error.response) {
-         // 서버에서 에러 응답 (4xx, 5xx)
-         const responseData = error.response.data
-         
-         // 백엔드 에러 메시지 처리
-         if (responseData?.data?.message) {
-           // 백엔드에서 구체적인 에러 메시지 제공
-           showError(responseData.data.message)
-         } else if (responseData?.message) {
-           // 일반적인 에러 메시지
-           showError(responseData.message)
-         } else {
-           // 기본 에러 메시지
-           showError('로그인에 실패했습니다.')
-         }
-       } else if (error.request) {
-         // 네트워크 오류 (서버에 도달하지 못함)
-         showError('서버에 연결할 수 없습니다. 네트워크 연결을 확인해주세요.')
-       } else {
-         // 기타 오류
-         showError('로그인 중 오류가 발생했습니다. 다시 시도해주세요.')
-       }
-     } finally {
-       isLoading.value = false
-     }
+    try {
+      // API 호출 (examples.js의 login 함수 사용)
+      const data = await login(formData.value.email, formData.value.password)
+
+      // 백엔드 응답 구조에 따른 성공 처리
+      if (data.result === 'success' && data.data?.success) {
+        // 로그인 성공
+        showSuccess(data.data.message || '로그인 성공! 관리자 페이지로 이동합니다.')
+        
+        // 쿠키 기반 세션 관리로 변경되어 sessionId 저장 로직 제거
+        // 백엔드에서 Set-Cookie 헤더로 세션 쿠키를 자동 설정
+        
+        // 로그인 정보 저장 (Remember me 체크 시)
+        if (formData.value.rememberMe) {
+          localStorage.setItem('adminEmail', formData.value.email)
+        }
+        
+        // 세션 정보 저장 (쿠키 기반)
+        setSession(formData.value.email, formData.value.rememberMe)
+        
+        // 세션 만료 시간 설정 (8시간)
+        setSessionExpiry(480)
+        
+        // 로그인 성공 시 세션 상태 업데이트
+        console.log('쿠키 기반 세션 로그인 성공')
+        
+        // 즉시 페이지 이동 (UX 개선)
+        setTimeout(() => {
+          router.push('/')
+        }, 500)
+      } else {
+        // 백엔드에서 성공 응답이지만 로그인 실패인 경우
+        const errorMessage = data.data?.message || '로그인에 실패했습니다.'
+        showError(errorMessage)
+      }
+      
+    } catch (error) {
+      console.error('로그인 오류:', error)
+      
+      // 에러 처리
+      if (error.response) {
+        // 서버에서 에러 응답 (4xx, 5xx)
+        const responseData = error.response.data
+        
+        // 백엔드 에러 메시지 처리
+        if (responseData?.data?.message) {
+          // 백엔드에서 구체적인 에러 메시지 제공
+          showError(responseData.data.message)
+        } else if (responseData?.message) {
+          // 일반적인 에러 메시지
+          showError(responseData.message)
+        } else {
+          // 기본 에러 메시지
+          showError('로그인에 실패했습니다.')
+        }
+      } else if (error.request) {
+        // 네트워크 오류 (서버에 도달하지 못함)
+        showError('서버에 연결할 수 없습니다. 네트워크 연결을 확인해주세요.')
+      } else {
+        // 기타 오류
+        showError('로그인 중 오류가 발생했습니다. 다시 시도해주세요.')
+      }
+    } finally {
+      isLoading.value = false
+    }
   }
   
   const goBack = () => {
@@ -375,7 +378,7 @@ import { setSession, setSessionExpiry } from '../../api/sessionUtils.js'
   }
   
   .input-field {
-    width: 94%;
+    width: 100%;
     padding: 12px 16px;
     border: 1px solid #2a2f3e;
     border-radius: 8px;
@@ -383,6 +386,7 @@ import { setSession, setSessionExpiry } from '../../api/sessionUtils.js'
     color: #ffffff;
     font-size: 16px;
     transition: border-color 0.3s ease;
+    box-sizing: border-box;
   }
   
   .input-field:focus {
@@ -408,6 +412,8 @@ import { setSession, setSessionExpiry } from '../../api/sessionUtils.js'
   .password-toggle {
     position: absolute;
     right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
     background: none;
     border: none;
     color: #3a57e8;
@@ -416,6 +422,7 @@ import { setSession, setSessionExpiry } from '../../api/sessionUtils.js'
     padding: 8px 12px;
     border-radius: 4px;
     transition: background-color 0.3s ease;
+    z-index: 10;
   }
   
   .password-toggle:hover {
@@ -477,6 +484,7 @@ import { setSession, setSessionExpiry } from '../../api/sessionUtils.js'
     cursor: pointer;
     transition: background-color 0.3s ease;
     margin-bottom: 24px;
+    box-sizing: border-box;
   }
   
   .login-button:hover:not(:disabled) {

@@ -37,9 +37,11 @@
   </template>
   
   <script setup>
-  import { computed, ref, onMounted } from 'vue'
-  import VueApexCharts from 'vue3-apexcharts'
-  import { getWeeklyOrderStats } from '../../api/examples.js'
+import { computed, ref, onMounted, defineEmits } from 'vue'
+import VueApexCharts from 'vue3-apexcharts'
+import { getWeeklyOrderStats } from '../../api/examples.js'
+
+const emit = defineEmits(['status-change'])
 
   // 차트 데이터 상태
   const chartData = ref([])
@@ -64,6 +66,7 @@
   // API에서 데이터 가져오기
   const fetchChartData = async () => {
     try {
+      emit('status-change', 'loading')
       isLoading.value = true
       error.value = null
       
@@ -106,28 +109,34 @@
          console.log('구조 4 사용: response (배열)')
        }
        
-       if (dailyData && dailyData.length > 0) {
-         // 요일 순서대로 정렬 (월요일부터 일요일까지)
-         const sortedData = dailyData.sort((a, b) => (a.dayOfWeek || 0) - (b.dayOfWeek || 0))
-         
-         console.log('정렬된 데이터:', sortedData)
-         
-         // 차트 데이터와 카테고리 추출
-         chartData.value = sortedData.map(item => item.count || 0)
-         chartCategories.value = sortedData.map(item => item.dayName || `요일${item.dayOfWeek || ''}`)
-         
-         console.log('차트 데이터:', chartData.value)
-         console.log('차트 카테고리:', chartCategories.value)
-       } else {
-         console.error('데이터 검증 실패:')
-         console.error('- response:', response)
-         console.error('- response.data:', response.data)
-         console.error('- response.data?.dailyData:', response.data?.dailyData)
-         throw new Error('데이터가 비어있거나 형식이 올바르지 않습니다.')
-       }
+               if (dailyData && dailyData.length > 0) {
+          // 요일 순서대로 정렬 (월요일부터 일요일까지)
+          const sortedData = dailyData.sort((a, b) => (a.dayOfWeek || 0) - (b.dayOfWeek || 0))
+          
+          console.log('정렬된 데이터:', sortedData)
+          
+          // 차트 데이터와 카테고리 추출
+          chartData.value = sortedData.map(item => item.count || 0)
+          chartCategories.value = sortedData.map(item => item.dayName || `요일${item.dayOfWeek || ''}`)
+          
+          console.log('차트 데이터:', chartData.value)
+          console.log('차트 카테고리:', chartCategories.value)
+          
+          emit('status-change', 'success')
+        } else if (response.result === 'error') {
+          // API에서 반환된 에러 처리
+          throw new Error(response.error?.message || '데이터를 불러올 수 없습니다.')
+        } else {
+          console.error('데이터 검증 실패:')
+          console.error('- response:', response)
+          console.error('- response.data:', response.data)
+          console.error('- response.data?.dailyData:', response.data?.dailyData)
+          throw new Error('데이터가 비어있거나 형식이 올바르지 않습니다.')
+        }
          } catch (err) {
        console.error('BarChart 차트 데이터 로드 오류:', err)
        error.value = err.message
+       emit('status-change', 'error')
        
        // 에러 시 기본 데이터 사용 (테스트용)
        chartData.value = [12, 19, 15, 25, 22, 30, 18]
@@ -146,6 +155,18 @@
     // 초기 날짜 설정
     selectedWeekStart.value = getCurrentWeekStartDate()
     await fetchChartData()
+    
+    // 재시도 이벤트 리스너 추가
+    const handleRetry = () => {
+      fetchChartData()
+    }
+    
+    window.addEventListener('retry-charts', handleRetry)
+    
+    // 컴포넌트 언마운트 시 이벤트 리스너 제거
+    return () => {
+      window.removeEventListener('retry-charts', handleRetry)
+    }
   })
 
   const props = defineProps({
@@ -154,7 +175,7 @@
       type: Array,
       default: () => ['#1d4ed8']
     },
-    // Y축 최대값
+    // Y축 최대값 (기본값, 데이터가 없을 때 사용)
     yAxisMax: {
       type: Number,
       default: 160
@@ -171,6 +192,29 @@
     }
   })
   
+  // 동적 Y축 최대값 계산
+  const dynamicYAxisMax = computed(() => {
+    if (chartData.value.length === 0) {
+      return props.yAxisMax // 기본값 사용
+    }
+    
+    const maxValue = Math.max(...chartData.value)
+    
+    // 최대값이 0인 경우 기본값 사용
+    if (maxValue === 0) {
+      return props.yAxisMax
+    }
+    
+    // 최대값에 여유분을 추가하여 적절한 스케일 생성
+    // 최대값의 1.2배로 설정하되, 최소 10 이상 보장
+    const calculatedMax = Math.max(maxValue * 1.2, 10)
+    
+    // Y축 단위에 맞춰 반올림 (예: 단위가 20이면 20의 배수로)
+    const roundedMax = Math.ceil(calculatedMax / props.yAxisStep) * props.yAxisStep
+    
+    return roundedMax
+  })
+
   const series = computed(() => {
     return [{
       name: '주문 수',
@@ -228,7 +272,7 @@
           offsetX: -10
         },
         min: 0,
-        max: props.yAxisMax,
+        max: dynamicYAxisMax.value,
         tickAmount: props.yAxisStep,
         forceNiceScale: true
       },

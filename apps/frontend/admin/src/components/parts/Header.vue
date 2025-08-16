@@ -20,7 +20,7 @@
   </template>
   
   <script setup>
-  import { defineProps, defineEmits } from 'vue'
+ 
   import NotificationModal from './NotificationModal.vue'
   
   const props = defineProps({
@@ -42,7 +42,7 @@
     },
     userAvatar: {
       type: String,
-      default: '/피카츄.png'
+      default: '/admin/피카츄.png'
     }
   })
   
