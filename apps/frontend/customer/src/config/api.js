@@ -78,7 +78,7 @@ export const apiFunctions = {
 export const apiClient = api
 export const getApiBaseUrl = () => '/api'
 export const getApiUrl = (endpoint) => {
-  const fullUrl = `/api${endpoint}`
+  const fullUrl = `${endpoint}`  // /api 제거하여 중복 방지
   console.log('🔍 getApiUrl 호출됨:')
   console.log('🔍 endpoint:', endpoint)
   console.log('🔍 fullUrl:', fullUrl)
