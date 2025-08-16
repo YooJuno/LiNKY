@@ -857,8 +857,10 @@ onMounted(() => {
 // 컴포넌트 언마운트 시 정리
 onUnmounted(() => {
   stopStreaming()
-  // 통합 SSE 중지
-  appStore.stopUnifiedSSE()
+  // ⚠️ 통합 SSE는 중지하지 않음 (위치 추적과 스트리밍을 위해 계속 연결 유지)
+  // appStore.stopUnifiedSSE()  // 주석 처리
+  console.log('📍 08_DeliveryTrackingScreen 언마운트, SSE 연결 유지 (위치 추적 계속)')
+  
   if (countdownIntervalId) {
     clearInterval(countdownIntervalId)
     countdownIntervalId = null

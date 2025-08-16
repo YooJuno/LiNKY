@@ -218,32 +218,32 @@ const confirmLocation = async () => {
   console.log('백그라운드에서 주문번호:', currentOrderId)
   console.log('백그라운드에서 로봇 ID:', currentRobotId)
   
+  // 요청 데이터들을 함수 시작 부분에서 정의 (스코프 문제 해결)
+  const requestData = {
+    robotId: parseInt(currentRobotId), // 실제 로봇 ID 사용
+    customerLatitude: currentLocation.value.latitude,
+    customerLongitude: currentLocation.value.longitude
+  }
+  
+  // 백엔드 API 스펙에 맞는 다른 형태들도 시도
+  const alternativeRequestData = {
+    robotId: currentRobotId, // 문자열 그대로
+    latitude: currentLocation.value.latitude,
+    longitude: currentLocation.value.longitude
+  }
+  
+  const simpleRequestData = {
+    latitude: currentLocation.value.latitude,
+    longitude: currentLocation.value.longitude
+  }
+  
+  console.log('🔍 백그라운드 위치 정보 전송 요청 데이터:', requestData)
+  console.log('🔍 orderId 타입:', typeof currentOrderId, '값:', currentOrderId)
+  console.log('🔍 robotId 타입:', typeof requestData.robotId, '값:', requestData.robotId)
+  console.log('🔍 위도 타입:', typeof requestData.customerLatitude, '값:', requestData.customerLatitude)
+  console.log('🔍 경도 타입:', typeof requestData.customerLongitude, '값:', requestData.customerLongitude)
+  
   try {
-    // 요청 데이터 상세 로깅 (여러 형태 시도)
-    const requestData = {
-      robotId: parseInt(currentRobotId), // 실제 로봇 ID 사용
-      customerLatitude: currentLocation.value.latitude,
-      customerLongitude: currentLocation.value.longitude
-    }
-    
-    // 백엔드 API 스펙에 맞는 다른 형태들도 시도
-    const alternativeRequestData = {
-      robotId: currentRobotId, // 문자열 그대로
-      latitude: currentLocation.value.latitude,
-      longitude: currentLocation.value.longitude
-    }
-    
-    const simpleRequestData = {
-      latitude: currentLocation.value.latitude,
-      longitude: currentLocation.value.longitude
-    }
-    
-    console.log('🔍 백그라운드 위치 정보 전송 요청 데이터:', requestData)
-    console.log('🔍 orderId 타입:', typeof currentOrderId, '값:', currentOrderId)
-    console.log('🔍 robotId 타입:', typeof requestData.robotId, '값:', requestData.robotId)
-    console.log('🔍 위도 타입:', typeof requestData.customerLatitude, '값:', requestData.customerLatitude)
-    console.log('🔍 경도 타입:', typeof requestData.customerLongitude, '값:', requestData.customerLongitude)
-    
     // 첫 번째 형태로 시도
     console.log('🔍 첫 번째 형태 요청 시도:', requestData)
     let result = await setOrderLocation(currentOrderId, requestData)
@@ -255,7 +255,7 @@ const confirmLocation = async () => {
     try {
       // 두 번째 형태로 시도
       console.log('🔍 두 번째 형태 요청 시도:', alternativeRequestData)
-      result = await setOrderLocation(currentOrderId, alternativeRequestData)
+      let result = await setOrderLocation(currentOrderId, alternativeRequestData)
       console.log('✅ 백그라운드 위치 정보 전송 성공 (두 번째 형태):', result.data)
       
     } catch (secondError) {
@@ -264,7 +264,7 @@ const confirmLocation = async () => {
       try {
         // 세 번째 형태로 시도 (robotId 없이)
         console.log('🔍 세 번째 형태 요청 시도:', simpleRequestData)
-        result = await setOrderLocation(currentOrderId, simpleRequestData)
+        let result = await setOrderLocation(currentOrderId, simpleRequestData)
         console.log('✅ 백그라운드 위치 정보 전송 성공 (세 번째 형태):', result.data)
         
       } catch (thirdError) {
@@ -272,6 +272,20 @@ const confirmLocation = async () => {
         console.error('❌ 첫 번째 에러:', error.message)
         console.error('❌ 두 번째 에러:', secondError.message)
         console.error('❌ 세 번째 에러:', thirdError.message)
+        
+        // 에러 응답 상세 로깅
+        if (error.response) {
+          console.error('❌ 첫 번째 에러 응답 상태:', error.response.status)
+          console.error('❌ 첫 번째 에러 응답 데이터:', error.response.data)
+        }
+        if (secondError.response) {
+          console.error('❌ 두 번째 에러 응답 상태:', secondError.response.status)
+          console.error('❌ 두 번째 에러 응답 데이터:', secondError.response.data)
+        }
+        if (thirdError.response) {
+          console.error('❌ 세 번째 에러 응답 상태:', thirdError.response.status)
+          console.error('❌ 세 번째 에러 응답 데이터:', thirdError.response.data)
+        }
       }
     }
   }
