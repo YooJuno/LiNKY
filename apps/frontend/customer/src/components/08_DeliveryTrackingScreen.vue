@@ -151,8 +151,10 @@ const isPickupZoneSet = ref(false) // 픽업존이 설정되었는지 여부
 // 로봇 이미지 import
 import homerobotImage from '../assets/homerobot.png'
 
-// API 기본 URL (프록시 설정 활용)
-const API_BASE_URL = '' // 상대 경로 사용하여 프록시 활용
+// API 기본 URL 설정 (dev/prod 동일 정책)
+const API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' 
+  ? 'http://localhost:8080' 
+  : '' // 배포 환경에서는 빈 문자열 (nginx 프록시)
 
 // 남은 시간/진행바 설정 (백엔드 SSE 위치 데이터로부터 시작)
 const totalCountdownSeconds = 30
@@ -222,6 +224,12 @@ const toggleStreaming = () => {
     stopStreaming()
     showStreaming.value = false
     
+    // 지도로 돌아갈 때 위치 SSE 재시작
+    if (robotId.value) {
+      console.log('🔄 지도로 돌아갈 때 위치 SSE 재시작')
+      startLocationSSE(robotId.value)
+    }
+    
     // 지도로 돌아갈 때 지도 다시 초기화
     setTimeout(() => {
       initDeliveryMap()
@@ -276,7 +284,7 @@ const updateRobotMarker = () => {
   console.log('🔍 robotPosition.value.latitude:', robotPosition.value?.latitude)
   console.log('🔍 robotPosition.value.longitude:', robotPosition.value?.longitude)
   
-  if (!window.deliveryMap || !robotPosition.value.latitude || !robotPosition.value.longitude) {
+  if (!window.deliveryMap || robotPosition.value?.latitude == null || robotPosition.value?.longitude == null) {
     console.log('📍 updateRobotMarker: 지도 또는 로봇 위치 정보 부족')
     console.log('📍 window.deliveryMap:', !!window.deliveryMap)
     console.log('📍 robotPosition.value:', robotPosition.value)
@@ -308,23 +316,14 @@ const updateRobotMarker = () => {
       })
     } else {
       console.log('🔍 기존 로봇 마커 위치 업데이트')
-      robotMarker.value.setPosition(newPosition) // 부드러운 이동
+      robotMarker.value.setPosition(newPosition)
     }
     
     console.log('✅ 로봇 마커 업데이트 완료:', robotPosition.value)
     console.log('✅ 새 마커 객체:', robotMarker.value)
     
-    // 첫 번째 위치를 받았을 때 픽업존 설정
-    if (!isPickupZoneSet.value) {
-      createPickupZone(robotPosition.value.latitude, robotPosition.value.longitude)
-      isPickupZoneSet.value = true
-      console.log('✅ 픽업존 위치 설정 완료:', robotPosition.value)
-    }
-    
   } catch (error) {
     console.error('❌ 로봇 마커 업데이트 실패:', error)
-    console.error('❌ 에러 상세:', error.message)
-    console.error('❌ 에러 스택:', error.stack)
   }
 }
 
@@ -477,26 +476,9 @@ const startStreaming = async () => {
     console.log('🔍 모든 SSE 이벤트 리스너 등록 완료')
     console.log('🔍 현재 등록된 이벤트 타입: robotStreamingImage, message, open, error')
 
-    eventSource.value.addEventListener('robotLocation', (event) => {
-      try {
-        console.log('🔍 robotLocation 이벤트 수신:', event.data)
-        const data = JSON.parse(event.data)
-        console.log('🔍 robotLocation 이벤트 데이터:', data)
-        robotPosition.value = {
-          latitude: data.latitude,
-          longitude: data.longitude
-        }
-      }
-      catch(err) {
-        console.error('❌ robotStreamingImage 이벤트 수신 실패:', err.message)
-        console.error('❌ 에러 상세:', err)
-        console.error('❌ 에러 스택:', err.stack)
-        error.value = '메시지 처리에 실패했습니다: ' + err.message
-        isLoading.value = false
-      } 
-    })
+    // 위치 이벤트 수신 책임 분리 - robotLocation 이벤트 리스너 제거
+    // 위치 SSE는 useAppState.startLocationSSE()에서만 처리
 
-    
     // robotStreamingImage 이벤트 수신 (실시간 스트리밍)
     eventSource.value.addEventListener('robotStreamingImage', (event) => {
       try {
@@ -714,6 +696,12 @@ const goBackToMap = () => {
   stopStreaming()
   // 위치 추적 중지
   stopLocationTracking()
+  
+  // 지도로 돌아갈 때 위치 SSE 재시작
+  if (robotId.value) {
+    console.log('🔄 지도로 돌아갈 때 위치 SSE 재시작')
+    startLocationSSE(robotId.value)
+  }
 }
 
 // 이미지 로드 성공 핸들러
@@ -865,12 +853,20 @@ onMounted(() => {
   // 카카오맵 API 로드 확인 후 초기화
   checkAndInitMap()
   
-  // 위치 추적은 이제 통합 SSE 스트림에서 처리됩니다
+  // 08_DeliveryTrackingScreen에서 SSE 연결 시작
   console.log('🔍 onMounted에서 robotId 확인...')
   console.log('🔍 robotId.value:', robotId.value)
   
   // useAppState에서 로봇 위치 정보 확인
   console.log('🔍 useAppState robotPosition 확인:', robotPosition.value)
+  
+  // SSE 연결 시작
+  if (robotId.value) {
+    console.log('🚀 08_DeliveryTrackingScreen에서 SSE 연결 시작')
+    startLocationSSE(robotId.value)
+  } else {
+    console.warn('⚠️ robotId가 없어서 SSE 연결을 시작할 수 없습니다')
+  }
   
   // 07_LocationSettingScreen에서 받은 로봇 위치가 있으면 마커 표시
   if (robotPosition.value && robotPosition.value.latitude && robotPosition.value.longitude) {
@@ -887,30 +883,10 @@ onMounted(() => {
       }
     }, 1000)
   } else {
-    console.log('📍 아직 로봇 위치 정보가 없음 (위치 동의 버튼 클릭 후 SSE 연결 대기 중)')
+    console.log('📍 아직 로봇 위치 정보가 없음 (SSE 연결 후 위치 정보 대기 중)')
   }
   
-  // 07_LocationSettingScreen에서 시작한 SSE 상태 확인
-  console.log('🔍 locationEventSource 상태 확인:', locationEventSource.value)
-  console.log('🔍 locationEventSource readyState:', locationEventSource.value?.readyState)
-  
-  if (locationEventSource.value) {
-    console.log('✅ 07_LocationSettingScreen에서 시작한 SSE가 연결되어 있음')
-    console.log('✅ robotLocation 이벤트 리스너는 이미 등록되어 있음 (07_LocationSettingScreen에서)')
-  } else {
-    console.log('📍 07_LocationSettingScreen에서 SSE가 아직 시작되지 않음')
-    console.log('📍 locationEventSource가 null입니다. SSE 연결을 확인해주세요.')
-    
-    // 위치 SSE 안전망: 없으면 여기서 시작
-    if (robotId.value) {
-      console.log('🛡️ SSE 안전망: 08에서 위치 SSE 재연결 시도')
-      startLocationSSE(robotId.value)
-    } else {
-      console.log('⚠️ robotId가 없어서 SSE 안전망 실행 불가')
-    }
-  }
-  
-  // robotPosition 변경 감시 (07_LocationSettingScreen에서 SSE로 받은 위치 정보)
+  // robotPosition 변경 감시 (SSE로 받은 위치 정보)
   watch(robotPosition, (newPosition, oldPosition) => {
     console.log('🔍 robotPosition watch 트리거됨')
     console.log('🔍 newPosition:', newPosition)
@@ -918,7 +894,7 @@ onMounted(() => {
     console.log('🔍 newPosition.latitude:', newPosition?.latitude)
     console.log('🔍 newPosition.longitude:', newPosition?.longitude)
     
-    if (newPosition && newPosition.latitude && newPosition.longitude) {
+    if (newPosition && newPosition.latitude != null && newPosition.longitude != null) {
       console.log('🎯 robotPosition 변경 감지됨!')
       console.log('🎯 이전 위치:', oldPosition)
       console.log('🎯 새로운 위치:', newPosition)
