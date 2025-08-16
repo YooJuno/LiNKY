@@ -198,11 +198,31 @@ export const useAppState = () => {
     }
 
     try {
-      const url = getApiUrl(`${API_ENDPOINTS.STREAMING}/${robotId}`)
-      console.log('📍 useAppState: 위치 SSE 연결 시작:', url)
+      // 환경에 따라 SSE URL 설정
+      let sseUrl
+      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        // 로컬 환경: 로컬 백엔드로 연결
+        sseUrl = `http://localhost:8080/api/v1/streaming/subscribe/${robotId}`
+        console.log('🏠 로컬 환경 감지, 로컬 백엔드로 SSE 연결:', sseUrl)
+      } else {
+        // 배포 환경: 상대 경로 사용 (nginx 프록시)
+        sseUrl = `/api/v1/streaming/subscribe/${robotId}`
+        console.log('🌐 배포 환경 감지, nginx 프록시로 SSE 연결:', sseUrl)
+      }
       
-      const es = new EventSource(url)
+      console.log('📍 useAppState: 위치 SSE 연결 시작:', sseUrl)
+      
+      const es = new EventSource(sseUrl)
       locationEventSource.value = es
+
+      // 연결 상태 모니터링
+      let connectionTimeout = setTimeout(() => {
+        if (es.readyState === 0) {
+          console.error('⏰ SSE 연결 타임아웃 (10초)')
+          es.close()
+          locationEventSource.value = null
+        }
+      }, 10000)
 
       es.addEventListener('robotLocation', (event) => {
         try {
@@ -218,12 +238,29 @@ export const useAppState = () => {
       })
 
       es.onopen = () => {
+        clearTimeout(connectionTimeout)
         console.log('🎉 위치 SSE 연결 성공! (useAppState에서)')
+        console.log('🎉 readyState:', es.readyState)
+        console.log('🎉 URL:', es.url)
       }
 
       es.onerror = (error) => {
+        clearTimeout(connectionTimeout)
         console.error('💥 위치 SSE 연결 에러:', error)
-        // 필요 시 재시도 로직 고려
+        console.error('💥 readyState:', es.readyState)
+        console.error('💥 URL:', es.url)
+        
+        // 연결 실패 시 재시도 로직
+        if (es.readyState === 2) { // CLOSED
+          console.log('🔄 SSE 연결이 닫힘, 재연결 시도...')
+          setTimeout(() => {
+            if (robotId) {
+              console.log('🔄 3초 후 SSE 재연결 시도...')
+              locationEventSource.value = null
+              startLocationSSE(robotId)
+            }
+          }, 3000)
+        }
       }
       
       console.log('✅ useAppState: 위치 SSE 연결 설정 완료')
