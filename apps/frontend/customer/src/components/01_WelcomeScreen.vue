@@ -57,10 +57,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useAppState, parseUrlParameters } from '../composables/useAppState'
+import { useAppStore } from '../stores/appStore'
 import ChatbotInterface from './12_ChatbotInterface.vue'
 
-const { goToHowToUse, openChatbot: openChatbotGlobal, closeChatbot: closeChatbotGlobal, orderCode, robotId, orderId, sectionNum } = useAppState()
+const appStore = useAppStore()
+const { goToHowToUse, openChatbot: openChatbotGlobal, closeChatbot: closeChatbotGlobal, orderCode, robotId, orderId, sectionNum, parseUrlParameters } = appStore
 const showChatMessage = ref(true)
 const showChatbot = ref(false)
 

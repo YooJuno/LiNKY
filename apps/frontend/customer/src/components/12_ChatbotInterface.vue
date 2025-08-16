@@ -94,11 +94,12 @@
 
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue'
-import { useAppState } from '../composables/useAppState'
+import { useAppStore } from '../stores/appStore'
 import { useWebSocket } from '../composables/useWebSocket'
 import { useAiChat } from '../composables/useAiChat'
 
-const { closeChatbot, goToWelcome, robotId, sectionNum, orderCode } = useAppState()
+const appStore = useAppStore()
+const { closeChatbot, goToWelcome, robotId, sectionNum, orderCode } = appStore
 const { connected, messages, sendMessage: sendWebSocketMessage, setOrderCode } = useWebSocket()
 const { sendMessage: sendAiMessage, isLoading, error } = useAiChat()
 
