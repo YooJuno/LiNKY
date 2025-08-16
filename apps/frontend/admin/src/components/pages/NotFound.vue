@@ -40,7 +40,7 @@ export default {
     goToMain() {
       // 환경에 따른 경로 설정
       const isDevelopment = import.meta.env.DEV
-      const prefix = isDevelopment ? '' : '/admin'
+      const prefix = isDevelopment ? '' : ''
       this.$router.push(`${prefix}`)
     },
     goBack() {
