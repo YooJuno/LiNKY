@@ -34,7 +34,7 @@ api.interceptors.response.use(
 // API 엔드포인트들
 export const API_ENDPOINTS = {
   AI_CHAT: '/v1/ai/chat',
-  STREAMING: '/v1/streaming/subscribe',
+  STREAMING: '/v1/streaming/subscribe',  // ✅ 백엔드 매핑에 맞춤
   FILE_UPLOAD: '/v1/files',
   ORDER_LOCATION: '/v1/orders',
   STREAMING_TEST: '/v1/streaming/subscribe/test',
@@ -77,7 +77,13 @@ export const apiFunctions = {
 // 기존 코드와의 호환성을 위한 export
 export const apiClient = api
 export const getApiBaseUrl = () => '/api'
-export const getApiUrl = (endpoint) => `/api${endpoint}`
+export const getApiUrl = (endpoint) => {
+  const fullUrl = `/api${endpoint}`
+  console.log('🔍 getApiUrl 호출됨:')
+  console.log('🔍 endpoint:', endpoint)
+  console.log('🔍 fullUrl:', fullUrl)
+  return fullUrl
+}
 
 // 함수들을 직접 export (컴포넌트 호환성)
 export const { sendAiMessage, uploadFile, setOrderLocation, testStreaming, submitReview } = apiFunctions

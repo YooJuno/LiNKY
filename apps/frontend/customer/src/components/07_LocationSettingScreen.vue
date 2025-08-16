@@ -95,17 +95,42 @@ const startRobotLocationTracking = () => {
     // useAppStore의 startUnifiedSSE 사용
     appStore.startUnifiedSSE(appStore.robotId)
     
-    // SSE 연결 상태 확인 (잠시 대기 후)
-    setTimeout(() => {
-      if (appStore.isUnifiedSSEConnected) {
+    // SSE 연결 상태를 더 자주 체크
+    let checkCount = 0
+    const maxChecks = 10 // 5초 동안 0.5초마다 체크
+    
+    const checkConnection = () => {
+      checkCount++
+      const isConnected = appStore.isUnifiedSSEConnected
+      console.log(`🔍 SSE 연결 상태 체크 ${checkCount}/${maxChecks}:`, isConnected)
+      
+      if (isConnected) {
         console.log('✅ 통합 SSE 연결 성공!')
         console.log('✅ SSE 상태:', appStore.isUnifiedSSEConnected)
+        console.log('✅ robotPosition:', appStore.robotPosition)
+        return
+      }
+      
+      if (checkCount < maxChecks) {
+        setTimeout(checkConnection, 500) // 0.5초마다 체크
       } else {
-        console.warn('⚠️ 통합 SSE 연결 실패')
+        console.warn('⚠️ 통합 SSE 연결 실패 (5초 후)')
+        console.warn('⚠️ 최종 SSE 상태:', appStore.isUnifiedSSEConnected)
+        console.warn('⚠️ robotId:', appStore.robotId)
+        console.warn('⚠️ 현재 robotPosition:', appStore.robotPosition)
         console.warn('⚠️ 로컬 테스트 중이라면 백엔드 서버가 실행되지 않았을 수 있습니다')
         console.warn('⚠️ 실제 배포 환경에서는 정상적으로 작동할 것입니다')
+        
+        // 연결 실패 시 추가 디버깅 정보
+        console.warn('🔍 디버깅 정보:')
+        console.warn('🔍 - 브라우저 콘솔에서 SSE 연결 에러 확인')
+        console.warn('🔍 - 네트워크 탭에서 SSE 요청 상태 확인')
+        console.warn('🔍 - 백엔드 서버 로그에서 SSE 연결 시도 확인')
       }
-    }, 1000)
+    }
+    
+    // 첫 번째 체크 시작
+    setTimeout(checkConnection, 500)
     
     console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료')
     
@@ -180,6 +205,7 @@ const confirmLocation = async () => {
   console.log('🔍 startRobotLocationTracking 호출 전 robotId:', appStore.robotId)
   console.log('🔍 robotId 타입:', typeof appStore.robotId)
   
+  // startRobotLocationTracking()만 호출 (startUnifiedSSE 중복 호출 제거)
   startRobotLocationTracking()
   
   console.log('🔍 startRobotLocationTracking 호출 후 통합 SSE 상태:', appStore.isUnifiedSSEConnected)
@@ -195,13 +221,7 @@ const confirmLocation = async () => {
   // 즉시 다음 화면으로 이동 (백엔드 전송 기다리지 않음)
   console.log('즉시 배송진행 화면으로 이동')
   
-  // 통합 SSE 시작 (위치 + 스트리밍)
-  if (appStore.robotId) {
-    console.log('🚀 통합 SSE 시작 (위치 + 스트리밍)')
-    appStore.startUnifiedSSE(appStore.robotId)
-  } else {
-    console.warn('⚠️ robotId가 없어서 통합 SSE 시작 불가')
-  }
+  // ❌ 중복 호출 제거 - startRobotLocationTracking()에서 이미 처리됨
   
   goToDeliveryTracking()
   
