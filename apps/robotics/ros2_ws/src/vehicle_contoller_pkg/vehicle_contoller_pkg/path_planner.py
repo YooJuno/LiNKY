@@ -86,8 +86,8 @@ class PathPlannerNode(Node):
 
         # 구독
         self.create_subscription(Float32MultiArray, POSE_TOPIC, self.pose_cb, 20)
-        self.create_subscription(Float32MultiArray, TARGETS_TOPIC, self.targets_cb, 10)
-        self.create_subscription(String, '/targets_order', self.targets_order_cb, 10)
+        self.create_subscription(Float32MultiArray, TARGETS_TOPIC, self.targets_cb, latched_qos)
+        self.create_subscription(String, '/targets_order', self.targets_order_cb, latched_qos)
 
         self.get_logger().info('path_planner_node ready (start locked at targets reception; NN only; pose=/robot_xyyaw)')
 
