@@ -190,7 +190,7 @@ export const useAppState = () => {
     console.log('챗봇 닫기')
   }
 
-  // 위치 전용 SSE 시작 함수
+  // 통합 SSE 시작 함수 (위치 + 스트리밍)
   const startLocationSSE = (robotId) => {
     if (!robotId || locationEventSource.value) {
       console.log('📍 useAppState: SSE 시작 조건 불충족 또는 이미 연결됨')
@@ -201,16 +201,16 @@ export const useAppState = () => {
       // 환경에 따라 SSE URL 설정
       let sseUrl
       if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-        // 로컬 환경: 로컬 백엔드로 연결
-        sseUrl = `http://localhost:8080/api/v1/streaming/subscribe/${robotId}`
-        console.log('🏠 로컬 환경 감지, 로컬 백엔드로 SSE 연결:', sseUrl)
+        // 로컬 환경: Vite 프록시를 통해 연결
+        sseUrl = `/api/v1/streaming/subscribe/${robotId}`
+        console.log('🏠 로컬 환경 감지, Vite 프록시로 SSE 연결:', sseUrl)
       } else {
-        // 배포 환경: 상대 경로 사용 (nginx 프록시)
+        // 배포 환경: nginx 프록시를 통해 연결
         sseUrl = `/api/v1/streaming/subscribe/${robotId}`
         console.log('🌐 배포 환경 감지, nginx 프록시로 SSE 연결:', sseUrl)
       }
       
-      console.log('📍 useAppState: 위치 SSE 연결 시작:', sseUrl)
+      console.log('📍 useAppState: 통합 SSE 연결 시작 (위치 + 스트리밍):', sseUrl)
       
       const es = new EventSource(sseUrl)
       locationEventSource.value = es
@@ -224,6 +224,7 @@ export const useAppState = () => {
         }
       }, 10000)
 
+      // 1. robotLocation 이벤트 수신 (로봇 위치)
       es.addEventListener('robotLocation', (event) => {
         try {
           console.log('🎯 robotLocation 이벤트 수신됨! (useAppState에서)')
@@ -237,16 +238,43 @@ export const useAppState = () => {
         }
       })
 
+      // 2. robotStreamingImage 이벤트 수신 (스트리밍 영상)
+      es.addEventListener('robotStreamingImage', (event) => {
+        try {
+          console.log('🖼️ robotStreamingImage 이벤트 수신됨! (useAppState에서)')
+          console.log('🖼️ 이벤트 데이터 길이:', event.data.length)
+          
+          // 스트리밍 이미지 데이터를 전역 상태로 저장
+          // 다른 컴포넌트에서 사용할 수 있도록
+          if (window.globalStreamingImage) {
+            window.globalStreamingImage = event.data
+          }
+          
+          // 커스텀 이벤트로 스트리밍 이미지 전파
+          window.dispatchEvent(new CustomEvent('streamingImageReceived', {
+            detail: { imageData: event.data }
+          }))
+          
+        } catch (error) {
+          console.error('❌ 스트리밍 이미지 처리 실패:', error)
+        }
+      })
+
+      // 3. connect 이벤트 수신 (연결 확인)
+      es.addEventListener('connect', (event) => {
+        console.log('🔗 SSE connect 이벤트 수신됨:', event.data)
+      })
+
       es.onopen = () => {
         clearTimeout(connectionTimeout)
-        console.log('🎉 위치 SSE 연결 성공! (useAppState에서)')
+        console.log('🎉 통합 SSE 연결 성공! (위치 + 스트리밍)')
         console.log('🎉 readyState:', es.readyState)
         console.log('🎉 URL:', es.url)
       }
 
       es.onerror = (error) => {
         clearTimeout(connectionTimeout)
-        console.error('💥 위치 SSE 연결 에러:', error)
+        console.error('💥 통합 SSE 연결 에러:', error)
         console.error('💥 readyState:', es.readyState)
         console.error('💥 URL:', es.url)
         
@@ -263,9 +291,9 @@ export const useAppState = () => {
         }
       }
       
-      console.log('✅ useAppState: 위치 SSE 연결 설정 완료')
+      console.log('✅ useAppState: 통합 SSE 연결 설정 완료 (위치 + 스트리밍)')
     } catch (error) {
-      console.error('❌ useAppState: 위치 SSE 시작 실패:', error)
+      console.error('❌ useAppState: 통합 SSE 시작 실패:', error)
     }
   }
 
