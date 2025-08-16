@@ -52,24 +52,31 @@
    </div>
    
    <!-- 챗봇 인터페이스 -->
-   <ChatbotInterface v-if="showChatbot" @close="closeChatbot" />
+   <ChatbotInterface v-if="showChatbot" @close="closeChatbotLocal" />
  </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useAppStore } from '../stores/appStore'
+import { useAppState } from '../composables/useAppState'
 import ChatbotInterface from './12_ChatbotInterface.vue'
 
 const appStore = useAppStore()
-const { goToHowToUse, openChatbot: openChatbotGlobal, closeChatbot: closeChatbotGlobal, orderCode, robotId, orderId, sectionNum, parseUrlParameters } = appStore
+const { orderCode, robotId, orderId, sectionNum, parseUrlParameters, closeChatbot } = appStore
+const { goToHowToUse } = useAppState()
 const showChatMessage = ref(true)
 const showChatbot = ref(false)
 
 // URL에서 모든 파라미터 파싱
 onMounted(() => {
+  console.log('🔍 Welcome onMounted 시작')
+  console.log('🔍 현재 URL:', window.location.href)
+  console.log('🔍 현재 검색 파라미터:', window.location.search)
+  
   const parsedInfo = parseUrlParameters()
-  console.log('Welcome 화면에서 파싱된 정보:', parsedInfo)
-  console.log('useAppState 상태:', { 
+  console.log('🔍 parseUrlParameters 결과:', parsedInfo)
+  
+  console.log('🔍 appStore 상태:', { 
     orderCode: orderCode.value, 
     robotId: robotId.value, 
     orderId: orderId.value, 
@@ -87,12 +94,11 @@ const hideChatMessage = () => {
 
 const openChatbot = () => {
   showChatbot.value = true
-  openChatbotGlobal()
 }
 
-const closeChatbot = () => {
+const closeChatbotLocal = () => {
   showChatbot.value = false
-  closeChatbotGlobal()
+  closeChatbot() // appStore의 closeChatbot 함수 사용
 }
 </script>
 

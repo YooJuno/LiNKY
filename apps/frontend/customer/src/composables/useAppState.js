@@ -60,29 +60,72 @@ export const parseUrlParameters = () => {
 export const useAppState = () => {
   const router = useRouter()
 
+  // URL 파라미터 파싱
+  parseUrlParameters()
+
   const goToWelcome = () => {
-    router.push('/customer/welcome')
-    console.log('화면 전환: welcome')
+    // URL 파라미터 유지하면서 이동
+    const params = []
+    if (orderCode.value) params.push(`code=${orderCode.value}`)
+    if (robotId.value) params.push(`robotId=${robotId.value}`)
+    if (orderId.value) params.push(`orderId=${orderId.value}`)
+    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
+    
+    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
+    router.push(`/customer/welcome${queryString}`)
+    console.log('화면 전환: welcome', queryString)
   }
 
   const goToHowToUse = () => {
-    router.push('/customer/how-to-use')
-    console.log('화면 전환: how-to-use')
+    // URL 파라미터 유지하면서 이동
+    const params = []
+    if (orderCode.value) params.push(`code=${orderCode.value}`)
+    if (robotId.value) params.push(`robotId=${robotId.value}`)
+    if (orderId.value) params.push(`orderId=${orderId.value}`)
+    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
+    
+    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
+    router.push(`/customer/how-to-use${queryString}`)
+    console.log('화면 전환: how-to-use', queryString)
   }
 
   const goToTermsAgreement = () => {
-    router.push('/customer/terms-agreement')
-    console.log('화면 전환: terms-agreement')
+    // URL 파라미터 유지하면서 이동
+    const params = []
+    if (orderCode.value) params.push(`code=${orderCode.value}`)
+    if (robotId.value) params.push(`robotId=${robotId.value}`)
+    if (orderId.value) params.push(`orderId=${orderId.value}`)
+    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
+    
+    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
+    router.push(`/customer/terms-agreement${queryString}`)
+    console.log('화면 전환: terms-agreement', queryString)
   }
 
   const goToPhotoSelection = () => {
-    router.push('/customer/photo-selection')
-    console.log('화면 전환: photo-selection')
+    // URL 파라미터 유지하면서 이동
+    const params = []
+    if (orderCode.value) params.push(`code=${orderCode.value}`)
+    if (robotId.value) params.push(`robotId=${robotId.value}`)
+    if (orderId.value) params.push(`orderId=${orderId.value}`)
+    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
+    
+    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
+    router.push(`/customer/photo-selection${queryString}`)
+    console.log('화면 전환: photo-selection', queryString)
   }
 
   const goToCameraCapture = () => {
-    router.push('/customer/camera-capture')
-    console.log('화면 전환: camera-capture')
+    // URL 파라미터 유지하면서 이동
+    const params = []
+    if (orderCode.value) params.push(`code=${orderCode.value}`)
+    if (robotId.value) params.push(`robotId=${robotId.value}`)
+    if (orderId.value) params.push(`orderId=${orderId.value}`)
+    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
+    
+    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
+    router.push(`/customer/camera-capture${queryString}`)
+    console.log('화면 전환: camera-capture', queryString)
   }
 
   const goToLocationSetting = () => {
@@ -208,6 +251,7 @@ export const useAppState = () => {
     sectionNum,
     robotPosition,
     locationEventSource,
+    parseUrlParameters,
     startLocationSSE,
     stopLocationSSE,
     goToWelcome,

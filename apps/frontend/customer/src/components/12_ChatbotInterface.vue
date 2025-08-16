@@ -238,11 +238,11 @@ const scrollToBottom = () => {
 }
 
 const closeChat = () => {
+  console.log('🔍 ChatbotInterface closeChat 호출됨')
   closeChatbot()
   
-  // 강제로 welcome 화면으로 이동
-  console.log('welcome 화면으로 강제 이동 시작')
-  window.location.href = '/customer/welcome'
+  // 강제 이동 제거 - closeChatbot 함수가 URL 파라미터를 유지하면서 이동함
+  console.log('🔍 closeChatbot 함수 호출 완료')
 }
 
 onMounted(() => {
