@@ -67,7 +67,12 @@ export const apiFunctions = {
     return api.post(API_ENDPOINTS.REVIEWS, reviewData)
   },
 
-  // 스트리밍 SSE URL 생성 (다른 API와 같은 패턴)
+  // 스트리밍 연결 테스트 (다른 API와 같은 패턴)
+  testStreamingConnection: (robotId) => {
+    return api.get(`${API_ENDPOINTS.STREAMING}/${robotId}`)
+  },
+
+  // 스트리밍 SSE URL 생성 (EventSource용)
   getStreamingUrl: (robotId) => {
     return `/api${API_ENDPOINTS.STREAMING}/${robotId}`
   }
@@ -78,7 +83,7 @@ export const apiClient = api
 export const getApiBaseUrl = () => '/api'
 
 // 함수들을 직접 export (컴포넌트 호환성)
-export const { sendAiMessage, uploadFile, setOrderLocation, submitReview, getStreamingUrl } = apiFunctions
+export const { sendAiMessage, uploadFile, setOrderLocation, submitReview, testStreamingConnection, getStreamingUrl } = apiFunctions
 
 // getApiUrl 함수를 다른 API들과 일관성 있게 수정
 export const getApiUrl = (endpoint) => {
