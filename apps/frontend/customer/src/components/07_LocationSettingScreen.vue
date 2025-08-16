@@ -218,23 +218,11 @@ const confirmLocation = async () => {
   console.log('백그라운드에서 주문번호:', currentOrderId)
   console.log('백그라운드에서 로봇 ID:', currentRobotId)
   
-  // 요청 데이터들을 함수 시작 부분에서 정의 (스코프 문제 해결)
+  // 백엔드 API 스펙에 맞는 정확한 요청 데이터
   const requestData = {
-    robotId: parseInt(currentRobotId), // 실제 로봇 ID 사용
+    robotId: parseInt(currentRobotId), // 숫자 타입
     customerLatitude: currentLocation.value.latitude,
     customerLongitude: currentLocation.value.longitude
-  }
-  
-  // 백엔드 API 스펙에 맞는 다른 형태들도 시도
-  const alternativeRequestData = {
-    robotId: currentRobotId, // 문자열 그대로
-    latitude: currentLocation.value.latitude,
-    longitude: currentLocation.value.longitude
-  }
-  
-  const simpleRequestData = {
-    latitude: currentLocation.value.latitude,
-    longitude: currentLocation.value.longitude
   }
   
   console.log('🔍 백그라운드 위치 정보 전송 요청 데이터:', requestData)
@@ -244,49 +232,22 @@ const confirmLocation = async () => {
   console.log('🔍 경도 타입:', typeof requestData.customerLongitude, '값:', requestData.customerLongitude)
   
   try {
-    // 첫 번째 형태로 시도
-    console.log('🔍 첫 번째 형태 요청 시도:', requestData)
-    let result = await setOrderLocation(currentOrderId, requestData)
-    console.log('✅ 백그라운드 위치 정보 전송 성공 (첫 번째 형태):', result.data)
+    // 백엔드 API 스펙에 맞는 정확한 형태로 요청
+    console.log('🎯 백엔드 API 스펙에 맞는 요청 전송:', requestData)
+    const result = await setOrderLocation(currentOrderId, requestData)
+    console.log('✅ 백그라운드 위치 정보 전송 성공:', result.data)
     
   } catch (error) {
-    console.error('❌ 첫 번째 형태 요청 실패, 두 번째 형태 시도...')
+    console.error('❌ 위치 정보 전송 실패:', error.message)
     
-    try {
-      // 두 번째 형태로 시도
-      console.log('🔍 두 번째 형태 요청 시도:', alternativeRequestData)
-      let result = await setOrderLocation(currentOrderId, alternativeRequestData)
-      console.log('✅ 백그라운드 위치 정보 전송 성공 (두 번째 형태):', result.data)
-      
-    } catch (secondError) {
-      console.error('❌ 두 번째 형태 요청도 실패, 세 번째 형태 시도...')
-      
-      try {
-        // 세 번째 형태로 시도 (robotId 없이)
-        console.log('🔍 세 번째 형태 요청 시도:', simpleRequestData)
-        let result = await setOrderLocation(currentOrderId, simpleRequestData)
-        console.log('✅ 백그라운드 위치 정보 전송 성공 (세 번째 형태):', result.data)
-        
-      } catch (thirdError) {
-        console.error('❌ 모든 형태의 요청이 실패했습니다.')
-        console.error('❌ 첫 번째 에러:', error.message)
-        console.error('❌ 두 번째 에러:', secondError.message)
-        console.error('❌ 세 번째 에러:', thirdError.message)
-        
-        // 에러 응답 상세 로깅
-        if (error.response) {
-          console.error('❌ 첫 번째 에러 응답 상태:', error.response.status)
-          console.error('❌ 첫 번째 에러 응답 데이터:', error.response.data)
-        }
-        if (secondError.response) {
-          console.error('❌ 두 번째 에러 응답 상태:', secondError.response.status)
-          console.error('❌ 두 번째 에러 응답 데이터:', secondError.response.data)
-        }
-        if (thirdError.response) {
-          console.error('❌ 세 번째 에러 응답 상태:', thirdError.response.status)
-          console.error('❌ 세 번째 에러 응답 데이터:', thirdError.response.data)
-        }
-      }
+    // 에러 응답 상세 로깅
+    if (error.response) {
+      console.error('❌ 에러 응답 상태:', error.response.status)
+      console.error('❌ 에러 응답 데이터:', error.response.data)
+    } else if (error.request) {
+      console.error('❌ 요청은 보냈지만 응답을 받지 못함:', error.request)
+    } else {
+      console.error('❌ 요청 설정 중 에러:', error.message)
     }
   }
 }

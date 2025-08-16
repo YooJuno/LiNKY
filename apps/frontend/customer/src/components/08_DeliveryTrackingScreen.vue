@@ -260,14 +260,28 @@ const toggleStreaming = () => {
         
         // 로봇 마커도 업데이트
         console.log('🔄 스트리밍 종료 후 로봇 마커 업데이트')
-        updateRobotMarker()
+        // 지도 초기화 완료 후 로봇 마커 업데이트 시도
+        setTimeout(() => {
+          if (appStore.robotPosition && appStore.robotPosition.latitude && appStore.robotPosition.longitude) {
+            updateRobotMarker()
+          } else {
+            console.log('📍 아직 로봇 위치 정보가 없음, SSE에서 위치 수신 대기 중...')
+          }
+        }, 500)
       } else if (appStore.robotPosition && appStore.robotPosition.latitude && appStore.robotPosition.longitude) {
         console.log('🔄 스트리밍 종료 후 픽업존 생성 (초기 위치)')
         createPickupZone(appStore.robotPosition.latitude, appStore.robotPosition.longitude)
         
         // 로봇 마커도 업데이트
         console.log('🔄 스트리밍 종료 후 로봇 마커 업데이트')
-        updateRobotMarker()
+        // 지도 초기화 완료 후 로봇 마커 업데이트 시도
+        setTimeout(() => {
+          if (appStore.robotPosition && appStore.robotPosition.latitude && appStore.robotPosition.longitude) {
+            updateRobotMarker()
+          } else {
+            console.log('📍 아직 로봇 위치 정보가 없음, SSE에서 위치 수신 대기 중...')
+          }
+        }, 500)
       }
 스트    }, 100)
   } else {
@@ -330,10 +344,22 @@ const updateRobotMarker = () => {
   console.log('🔍 robotPosition.latitude:', appStore.robotPosition?.latitude)
   console.log('🔍 robotPosition.longitude:', appStore.robotPosition?.longitude)
   
-  if (!window.deliveryMap || !appStore.robotPosition.latitude || !appStore.robotPosition.longitude) {
-    console.log('📍 updateRobotMarker: 지도 또는 로봇 위치 정보 부족')
-    console.log('📍 window.deliveryMap:', !!window.deliveryMap)
+  if (!window.deliveryMap) {
+    console.log('📍 updateRobotMarker: 지도가 초기화되지 않음')
+    return
+  }
+  
+  if (!appStore.robotPosition || !appStore.robotPosition.latitude || !appStore.robotPosition.longitude) {
+    console.log('📍 updateRobotMarker: 로봇 위치 정보 부족')
     console.log('📍 robotPosition:', appStore.robotPosition)
+    console.log('📍 latitude:', appStore.robotPosition?.latitude)
+    console.log('📍 longitude:', appStore.robotPosition?.longitude)
+    return
+  }
+  
+  // 위도/경도가 0인 경우는 유효하지 않음
+  if (appStore.robotPosition.latitude === 0 || appStore.robotPosition.longitude === 0) {
+    console.log('📍 updateRobotMarker: 로봇 위치가 초기값(0,0) 상태')
     return
   }
   
@@ -818,6 +844,9 @@ onMounted(() => {
         } else {
           console.log('🎯 스트리밍 화면에서 픽업존이 이미 설정됨, 초기 위치 유지:', initialPickupPosition.value)
         }
+        
+        // 스트리밍 화면에서도 위치 정보는 계속 업데이트 (백그라운드)
+        console.log('🎯 스트리밍 화면에서 로봇 위치 정보 업데이트됨:', newPosition)
       } else {
         console.log('📍 지도가 아직 초기화되지 않음, 나중에 마커 표시 예정')
       }
@@ -828,6 +857,26 @@ onMounted(() => {
       console.log('⚠️ longitude:', newPosition?.longitude)
     }
   }, { deep: true })
+
+  // showStreaming 값 변경 감시 (스트리밍 ↔ 지도 전환 시)
+  watch(() => showStreaming.value, (isStreaming, wasStreaming) => {
+    console.log('🔍 showStreaming 변경 감지:', { isStreaming, wasStreaming })
+    
+    // 스트리밍에서 지도로 돌아올 때
+    if (!isStreaming && wasStreaming) {
+      console.log('🎯 스트리밍에서 지도로 돌아옴, 로봇 마커 업데이트 시도')
+      
+      // 지도 초기화 완료 후 로봇 마커 업데이트
+      setTimeout(() => {
+        if (appStore.robotPosition && appStore.robotPosition.latitude && appStore.robotPosition.longitude) {
+          console.log('🎯 지도로 돌아온 후 로봇 마커 업데이트')
+          updateRobotMarker()
+        } else {
+          console.log('📍 아직 로봇 위치 정보가 없음, SSE에서 위치 수신 대기 중...')
+        }
+      }, 1000) // 지도 초기화 완료 대기
+    }
+  })
 
   // 배달 완료 상태 감시 (로봇에서 배달 완료 신호 수신 시)
   watch(() => appStore.isDeliveryComplete, (isComplete) => {
