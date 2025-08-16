@@ -8,6 +8,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 
 
@@ -61,6 +62,18 @@ public class ApiExceptionAdvice {
 
     @ExceptionHandler({IOException.class})
     public ResponseEntity<ApiExceptionEntity> exceptionHandler(HttpServletRequest req, final IOException e) {
+        log.error("[ApiExceptionAdvice] IOException :: ", e);
+
+        return ResponseEntity
+                .status(ApiExceptionEnum.RUNTIME_EXCEPTION.getStatus())
+                .body(ApiExceptionEntity.builder()
+                        .errorCode(ApiExceptionEnum.RUNTIME_EXCEPTION.getCode())
+                        .errorMsg(e.getMessage())
+                        .build());
+    }
+
+    @ExceptionHandler({AsyncRequestNotUsableException.class})
+    public ResponseEntity<ApiExceptionEntity> exceptionHandler(HttpServletRequest req, final AsyncRequestNotUsableException e) {
         log.error("[ApiExceptionAdvice] IOException :: ", e);
 
         return ResponseEntity
