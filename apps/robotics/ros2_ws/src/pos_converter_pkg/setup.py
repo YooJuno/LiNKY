@@ -20,7 +20,8 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'pos_converter_node = pos_converter_pkg.pos_converter_node:main',
+            'pos_converter_node = pos_converter_pkg.pos_converter:main',
+            'tf_broadcaster_node = pos_converter_pkg.tf_broadcaster:main',
         ],
     },
 )

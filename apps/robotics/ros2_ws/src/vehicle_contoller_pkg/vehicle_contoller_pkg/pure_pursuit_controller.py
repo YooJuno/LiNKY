@@ -6,7 +6,6 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, QoSDurabilityPolicy, QoSReliabilityPolicy
 
-from nav_msgs.msg import Odometry
 from std_msgs.msg import Float32MultiArray, Bool
 
 # ===== 설정(필요 최소) =====
@@ -17,13 +16,10 @@ TARGET_SPEED_NORM = 0.40   # [-1, 1]
 CTRL_HZ           = 30.0
 K_STEER           = 1.3    # 조향 이득
 
-ODOM_TOPIC      = '/visual_slam/tracking/odometry'
+POSE_TOPIC      = '/robot_xyyaw'   # ← Float32MultiArray: [x, y, yaw]
 WAYPTS_TOPIC    = '/waypoints'
-CTRL_TOPIC      = 'vehicle_control'     # 루트 슬래시 없음
-DRIVE_EN_TOPIC  = '/drive_enable'       # Linky가 퍼블리시
-
-def yaw_from_quat(x, y, z, w):
-    return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+CTRL_TOPIC      = 'vehicle_control' # 루트 슬래시 없음
+DRIVE_EN_TOPIC  = '/drive_enable'   # Linky가 퍼블리시
 
 def clamp(v, lo, hi):
     return lo if v < lo else hi if v > hi else v
@@ -43,12 +39,12 @@ class PurePursuit(Node):
         # 상태
         self.path: List[Tuple[float, float]] = []
         self.have_pose = False
-        self.drive_enabled = False          # ★ Linky와 호환: 기본 False
+        self.drive_enabled = False
         self.x = 0.0; self.y = 0.0; self.yaw = 0.0
         self.last_near_idx = 0
 
         # 구독/퍼블리시
-        self.create_subscription(Odometry, ODOM_TOPIC, self.odom_cb, 20)
+        self.create_subscription(Float32MultiArray, POSE_TOPIC, self.pose_cb, 20)
 
         latched_qos = QoSProfile(
             depth=1,
@@ -63,7 +59,7 @@ class PurePursuit(Node):
         self.ctrl_pub = self.create_publisher(Float32MultiArray, CTRL_TOPIC, 10)
         self.timer = self.create_timer(1.0 / self.hz, self.on_timer)
 
-        self.get_logger().info("pure_pursuit_controller_node ready (tracking only, gated by /drive_enable)")
+        self.get_logger().info("pure_pursuit_controller_node ready (tracking via /robot_xyyaw, gated by /drive_enable)")
 
     # ---------- callbacks ----------
     def drive_en_cb(self, msg: Bool):
@@ -90,11 +86,14 @@ class PurePursuit(Node):
         self.last_near_idx = 0
         self.get_logger().info(f"Waypoints updated: {len(self.path)} pts")
 
-    def odom_cb(self, msg: Odometry):
-        self.x = msg.pose.pose.position.x
-        self.y = msg.pose.pose.position.y
-        q = msg.pose.pose.orientation
-        self.yaw = yaw_from_quat(q.x, q.y, q.z, q.w)
+    def pose_cb(self, msg: Float32MultiArray):
+        data = list(msg.data or [])
+        if len(data) < 2:
+            return
+        self.x = float(data[0])
+        self.y = float(data[1])
+        if len(data) >= 3 and math.isfinite(float(data[2])):
+            self.yaw = float(data[2])
         self.have_pose = True
 
     # ---------- core ----------

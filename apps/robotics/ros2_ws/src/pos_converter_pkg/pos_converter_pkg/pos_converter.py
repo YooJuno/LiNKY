@@ -2,9 +2,8 @@
 import numpy as np
 import rclpy
 from rclpy.node import Node
+from std_msgs.msg import Float32MultiArray
 from geometry_msgs.msg import Point
-from nav_msgs.msg import Odometry
-
 
 # --------- 캘리브레이션 대응점 (SLAM <-> GPS 평면) ----------
 # [ [SLAM_X, SLAM_Y], [GPS_LAT, GPS_LON] ]
@@ -15,15 +14,14 @@ PAIRS = [
     [[34.0, 15.0],   [34.0, 15.0]],
 ]
 
-
-class PoseConverterMini(Node):
+class PosConverter(Node):
     def __init__(self):
-        super().__init__('pose_converter_mini')
+        super().__init__('pos_converter_node')
 
         # --------- 파라미터 ---------
         self.publish_hz = 1.0
         self.publish_period_ns = int(1e9 / max(self.publish_hz, 1e-6))
-        self._last_pub = self.get_clock().now()  # 바로 첫 프레임부터 내보내고 싶으면 (now - period)로 설정
+        self._last_pub = self.get_clock().now()
 
         # --------- 유사변환 파라미터 ---------
         self.calibrated = False
@@ -39,10 +37,11 @@ class PoseConverterMini(Node):
         self.pub_gps = self.create_publisher(Point, '/gps_ll_out', 10)   # x=lat, y=lon (평면)
         self.pub_xy  = self.create_publisher(Point, '/pose_xy_out', 10)  # x,y in SLAM
 
-        self.create_subscription(Odometry, '/visual_slam/tracking/odometry', self.on_odom, 10)
+        # 입력을 /robot_xyyaw(Float32MultiArray: [x,y,yaw])로 변경
+        self.create_subscription(Float32MultiArray, '/robot_xyyaw', self.on_xyyaw, 10)
         self.create_subscription(Point, '/gps_ll_in', self.on_gps, 10)
 
-        self.get_logger().info('pose_converter_mini ready (SLAM <-> GPS planar)')
+        self.get_logger().info('pos_converter_node ready (SLAM <-> GPS planar)')
 
     # ---------- Calibration ----------
     def _calibrate_from_pairs(self):
@@ -53,7 +52,6 @@ class PoseConverterMini(Node):
             X = np.array([slam for slam, _ in PAIRS], dtype=float)  # SLAM
             Y = np.array([gps  for _, gps in PAIRS], dtype=float)   # GPS-like
 
-            # 동일점/선형 종속 방지
             if np.linalg.matrix_rank(X - X.mean(0)) < 2 or np.linalg.matrix_rank(Y - Y.mean(0)) < 2:
                 self.get_logger().error('Degenerate PAIRS (rank<2). Provide non-collinear points.')
                 return
@@ -61,9 +59,7 @@ class PoseConverterMini(Node):
             self.s, self.R, self.t = self._fit_similarity(X, Y)
             self.Rt = self.R.T
             self.calibrated = True
-            self.get_logger().info(
-                f'Calibrated: s={self.s:.6f}, R=\n{self.R}\n t={self.t}'
-            )
+            self.get_logger().info(f'Calibrated: s={self.s:.6f}, R=\n{self.R}\n t={self.t}')
         except Exception as e:
             self.get_logger().error(f'Calibration failed: {e}')
 
@@ -83,32 +79,37 @@ class PoseConverterMini(Node):
         return float(s), R, t
 
     # ---------- Callbacks ----------
-    def on_odom(self, msg: Odometry):
-        """SLAM (x,y) -> GPS 평면 (lat,lon)"""
+    def on_xyyaw(self, msg: Float32MultiArray):
+        """SLAM (x,y) -> GPS 평면 (lat,lon) : /robot_xyyaw([x,y,yaw]) 사용"""
         if not self.calibrated:
+            return
+
+        data = list(msg.data or [])
+        if len(data) < 2:
             return
 
         now = self.get_clock().now()
         if (now - self._last_pub).nanoseconds < self.publish_period_ns:
             return
 
-        px = float(msg.pose.pose.position.x)
-        py = float(msg.pose.pose.position.y)
+        px = float(data[0])
+        py = float(data[1])
         p = np.array([px, py], dtype=float)
 
         g = self.s * (self.R @ p) + self.t  # -> GPS 평면
 
         out = Point()
-        
+        # 실제 변환값을 내고 싶으면 아래 주석 해제
         # out.x = float(g[0])  # lat-like
         # out.y = float(g[1])  # lon-like
+        # 현재 테스트 고정값 유지 중이면 아래 라인 사용
         out.x = 35.180582
         out.y = 126.803120
 
-        out.z = msg.pose.pose.position.z
+        out.z = 0.0
         self.pub_gps.publish(out)
 
-        self._last_pub = now  # 레이트 리미트 갱신
+        self._last_pub = now
 
     def on_gps(self, msg: Point):
         """GPS 평면 (lat,lon) -> SLAM (x,y)"""
@@ -119,19 +120,19 @@ class PoseConverterMini(Node):
         p = self.Rt @ ((g - self.t) / max(self.s, 1e-12))  # -> SLAM
 
         out = Point()
-        
+        # 실제 변환값을 내고 싶으면 아래 주석 해제
         # out.x = float(p[0])
         # out.y = float(p[1])
+        # 현재 테스트 고정값 유지 중이면 아래 라인 사용
         out.x = 0.0
         out.y = 0.0
-        
+
         out.z = msg.z
         self.pub_xy.publish(out)
 
-
 def main(args=None):
     rclpy.init(args=args)
-    node = PoseConverterMini()
+    node = PosConverter()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
@@ -139,7 +140,6 @@ def main(args=None):
     finally:
         node.destroy_node()
         rclpy.shutdown()
-
 
 if __name__ == '__main__':
     main()

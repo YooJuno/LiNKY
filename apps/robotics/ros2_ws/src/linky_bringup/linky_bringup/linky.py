@@ -9,9 +9,7 @@ from rclpy.timer import Timer
 from rclpy.qos import QoSProfile, QoSDurabilityPolicy, QoSReliabilityPolicy
 
 from std_msgs.msg import String, Bool, Float32MultiArray
-from nav_msgs.msg import Odometry
-from geometry_msgs.msg import Point  # 좌표 변환 I/O
-
+from geometry_msgs.msg import Point
 
 MAX_ORDERS        = 3
 ALLOW_OVERWRITE   = True
@@ -129,7 +127,7 @@ class OrdersStoreNode(Node):
         self.create_subscription(String, '/face_match_by_order', self.on_face_match, 10)
         self.create_subscription(Point,  '/pose_xy_out', self.on_xy, 10)          # 변환 응답(seq 포함)
         self.create_subscription(String, '/visit_order', self.on_visit_order, 10)  # 플래너 방문 순서
-        self.create_subscription(Odometry, '/visual_slam/tracking/odometry', self.odom_cb, 20)
+        self.create_subscription(Float32MultiArray, '/robot_xyyaw', self.pose_cb, 20)
 
         latched_qos = QoSProfile(
             depth=1,
@@ -143,8 +141,7 @@ class OrdersStoreNode(Node):
         self.pub_drive_enable   = self.create_publisher(Bool,   '/drive_enable', 10)
         self.pub_face_register  = self.create_publisher(String, '/face_db/register', 10)
         self.pub_food_bay       = self.create_publisher(String, '/food_bay_cmd', 10)
-
-        self.pub_gps_req        = self.create_publisher(Point,  '/gps_ll_in', 10)             # 변환 요청(seq 포함)
+        self.pub_gps_req        = self.create_publisher(Point,  '/gps_ll_in', 10)
         self.pub_targets_xy     = self.create_publisher(Float32MultiArray, '/targets_xy', latched_qos)
         self.pub_targets_order  = self.create_publisher(String, '/targets_order',  latched_qos)
 
@@ -409,11 +406,18 @@ class OrdersStoreNode(Node):
     def _current_is_return(self) -> bool:
         return self._current_target_id() == RETURN_TOKEN
 
-    # ====== ODOM & 도착 판정 ======
-    def odom_cb(self, msg: Odometry):
-        self.robot_x = msg.pose.pose.position.x
-        self.robot_y = msg.pose.pose.position.y
-        self.check_arrival()
+    # ====== 도착 판정 ======
+    # ✅ 여기: /robot_xyyaw에서 x,y만 사용
+    def pose_cb(self, msg: Float32MultiArray):
+        try:
+            data = list(msg.data or [])
+            if len(data) >= 2:
+                self.robot_x = float(data[0])
+                self.robot_y = float(data[1])
+                # yaw = data[2] (필요시 사용 가능)
+                self.check_arrival()
+        except Exception:
+            pass
 
     def check_arrival(self):
         if self.robot_x is None or self.robot_y is None:
