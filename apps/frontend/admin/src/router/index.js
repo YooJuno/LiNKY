@@ -80,6 +80,12 @@ const router = createRouter({
 
 // 라우터 가드 설정
 router.beforeEach((to, from, next) => {
+  console.log('라우터 가드 실행:',{
+    to: to.path,
+    toName: to.name,
+    isLoggedIn: isLoggedIn(),
+    isSessionExpired: isSessionExpired(),
+  })
   // 404 페이지는 인증 체크 없이 접근 가능
   if (to.name === 'NotFound') {
     next()
@@ -88,7 +94,7 @@ router.beforeEach((to, from, next) => {
   
   // 세션 만료 확인
   if (isSessionExpired()) {
-    next('/Login')
+    next({ name : 'Login'})
     return
   }
   
@@ -96,7 +102,7 @@ router.beforeEach((to, from, next) => {
   if (to.meta.requiresAuth) {
     // 로그인 상태 확인
     if (!isLoggedIn()) {
-      next('/Login')
+      next({name:'Login'})
       return
     }
   }
