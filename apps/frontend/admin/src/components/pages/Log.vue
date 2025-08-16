@@ -2,63 +2,40 @@
   <div class="log-page">
     <!-- 로그 테이블 -->
     <div class="log-table-container">
-      <div class="table-header">
-        <div class="header-cell checkbox-cell">
-          <input type="checkbox" class="select-all-checkbox" @change="toggleSelectAll" />
-        </div>
-        <div class="header-cell order-cell">
-          <v-icon class="header-icon">mdi-clipboard-list</v-icon>
-          <span>order</span>
-        </div>
-        <div class="header-cell date-cell">
-          <v-icon class="header-icon">mdi-calendar</v-icon>
-          <span>date</span>
-        </div>
-        <div class="header-cell status-cell">
-          <v-icon class="header-icon">mdi-check-circle</v-icon>
-          <span>status</span>
-          <div class="status-filter">
-            <v-select
-              v-model="statusFilter"
-              :items="filterOptions"
-              variant="outlined"
-              density="compact"
-              hide-details
-              class="filter-select"
-              @update:model-value="applyFilter"
-            ></v-select>
-          </div>
-        </div>
-      </div>
+             <div class="table-header">
+         <div class="header-cell order-cell">
+           <v-icon class="header-icon">mdi-clipboard-list</v-icon>
+           <span>order</span>
+         </div>
+         <div class="header-cell date-cell">
+           <v-icon class="header-icon">mdi-calendar</v-icon>
+           <span>date</span>
+         </div>
+         <div class="header-cell status-cell">
+           <v-icon class="header-icon">mdi-check-circle</v-icon>
+           <span>status</span>
+         </div>
+       </div>
 
       <div class="table-body">
-        <div 
-          class="log-row" 
-          v-for="(log, index) in filteredLogData" 
-          :key="index"
-          :class="{ 'selected': log.selected }"
-        >
-          <div class="row-cell checkbox-cell">
-            <input 
-              type="checkbox" 
-              class="log-checkbox" 
-              v-model="log.selected"
-              @change="updateSelection"
-            />
-          </div>
-          <div class="row-cell order-cell">
-            <span class="order-number">{{ log.order }}</span>
-          </div>
-          <div class="row-cell date-cell">
-            <span class="date-text">{{ log.date }}</span>
-          </div>
-          <div class="row-cell status-cell">
-            <div class="status-badge" :class="log.status.toLowerCase()">
-              <div class="status-dot"></div>
-              <span>{{ log.status }}</span>
-            </div>
-          </div>
-        </div>
+                 <div 
+           class="log-row" 
+           v-for="(log, index) in filteredLogData" 
+           :key="index"
+         >
+           <div class="row-cell order-cell">
+             <span class="order-number">{{ log.order }}</span>
+           </div>
+           <div class="row-cell date-cell">
+             <span class="date-text">{{ log.date }}</span>
+           </div>
+           <div class="row-cell status-cell">
+             <div class="status-badge" :class="log.status.toLowerCase()">
+               <div class="status-dot"></div>
+               <span>{{ log.status }}</span>
+             </div>
+           </div>
+         </div>
       </div>
     </div>
 
@@ -76,143 +53,108 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getLogs } from '../../api/examples'
+
 // Reactive data
 const currentPage = ref(1)
-const totalPages = ref(5)
-const statusFilter = ref('최근 순')
+const totalPages = ref(1)
+const logData = ref([])
+const isLoading = ref(false)
+const error = ref(null)
+
+// 10초마다 자동으로 로그 데이터를 가져오는 인터벌
+let logInterval = null
 
 const fetchLogData = async () => {
   try {
+    isLoading.value = true
+    error.value = null
+    
     const result = await getLogs()
     console.log('API 응답:', result)
-    console.log('로그 데이터:', result.data)
-  } catch (error) {
-    console.error('로그 데이터 조회 실패:', error)
+    
+    if (result.result === 'success' && result.data) {
+      // API 응답 데이터를 logData 형식에 맞게 변환
+      logData.value = result.data.map(log => {
+        // state에 따라 date 설정
+        let dateValue = ''
+        if (log.state === 'DELIVERED') {
+          dateValue = log.endTime || ''
+        } else if (log.state === 'DELIVERING') {
+          dateValue = log.startTime || ''
+        } else {
+          dateValue = log.startTime || log.endTime || ''
+        }
+        
+                 return {
+           order: log.orderCode || '',
+           date: dateValue,
+           status: log.state || '',
+           timestamp: dateValue ? new Date(dateValue) : new Date()
+         }
+      })
+      
+      // 페이지네이션 정보 업데이트
+      if (result.data.totalPages) {
+        totalPages.value = result.data.totalPages
+      }
+      
+      console.log('변환된 로그 데이터:', logData.value)
+    } else if (result.result === 'error') {
+      error.value = result.error?.message || '로그 데이터를 불러올 수 없습니다.'
+      console.error('API 에러:', result.error)
+    } else {
+      error.value = '로그 데이터를 불러올 수 없습니다.'
+    }
+  } catch (err) {
+    console.error('로그 데이터 조회 실패:', err)
+    error.value = err.message || '로그 데이터 조회에 실패했습니다.'
+  } finally {
+    isLoading.value = false
   }
 }
 
-
-const filterOptions = [
-  { title: '최근 순', value: '최근 순' },
-  { title: '오래된 순', value: '오래된 순' }
-]
-
-const logData = ref([
-  {
-    order: '&1',
-    date: 'Dec 30, 10:24 AM',
-    status: 'End',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:24:00')
-  },
-  {
-    order: '&2',
-    date: 'Dec 30, 10:22 AM',
-    status: 'End',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:22:00')
-  },
-  {
-    order: '&3',
-    date: 'Dec 30, 10:20 AM',
-    status: 'Running',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:20:00')
-  },
-  {
-    order: '&4',
-    date: 'Dec 30, 10:18 AM',
-    status: 'End',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:18:00')
-  },
-  {
-    order: '&5',
-    date: 'Dec 30, 10:16 AM',
-    status: 'Error',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:16:00')
-  },
-  {
-    order: '&6',
-    date: 'Dec 30, 10:14 AM',
-    status: 'End',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:14:00')
-  },
-  {
-    order: '&7',
-    date: 'Dec 30, 10:12 AM',
-    status: 'Running',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:12:00')
-  },
-  {
-    order: '&8',
-    date: 'Dec 30, 10:10 AM',
-    status: 'End',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:10:00')
-  },
-  {
-    order: '&9',
-    date: 'Dec 30, 10:08 AM',
-    status: 'End',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:08:00')
-  },
-  {
-    order: '&10',
-    date: 'Dec 30, 10:06 AM',
-    status: 'Error',
-    selected: false,
-    timestamp: new Date('2024-12-30T10:06:00')
-  }
-])
-
-// 필터링된 로그 데이터
+// 필터링된 로그 데이터 (최근 순으로 정렬)
 const filteredLogData = computed(() => {
   let filtered = [...logData.value]
   
-  // 날짜 순으로 정렬
-  if (statusFilter.value === '최근 순') {
-    filtered.sort((a, b) => b.timestamp - a.timestamp)
-  } else if (statusFilter.value === '오래된 순') {
-    filtered.sort((a, b) => a.timestamp - b.timestamp)
-  }
+  // 날짜 순으로 정렬 (최근 순)
+  filtered.sort((a, b) => b.timestamp - a.timestamp)
   
   return filtered
 })
 
-// Methods
-const toggleSelectAll = (event) => {
-  const isChecked = event.target.checked
-  logData.value.forEach(log => {
-    log.selected = isChecked
-  })
-}
 
-const updateSelection = () => {
-  // 개별 선택 상태 업데이트
-  console.log('선택된 로그:', logData.value.filter(log => log.selected))
-}
 
-const applyFilter = () => {
-  // 필터 적용 시 추가 로직이 필요한 경우
-  console.log('필터 적용:', statusFilter.value)
-}
+
 
 const changePage = (page) => {
   if (page >= 1 && page <= totalPages.value) {
     currentPage.value = page
+    // 페이지 변경 시 새로운 데이터 로드
+    fetchLogData()
   }
 }
 
-// 컴포넌트 마운트 시 로그 데이터 조회
+// 컴포넌트 마운트 시 로그 데이터 조회 및 자동 업데이트 시작
 onMounted(() => {
   fetchLogData()
+  
+  // 10초마다 자동으로 로그 데이터 업데이트
+  logInterval = setInterval(() => {
+    console.log('🔄 10초마다 로그 데이터 자동 업데이트...')
+    fetchLogData()
+  }, 10000) // 10초 = 10000ms
+})
+
+// 컴포넌트 언마운트 시 인터벌 정리
+onUnmounted(() => {
+  if (logInterval) {
+    clearInterval(logInterval)
+    logInterval = null
+    console.log('🧹 로그 자동 업데이트 인터벌 정리 완료')
+  }
 })
 </script>
 
@@ -234,7 +176,7 @@ onMounted(() => {
 
 .table-header {
   display: grid;
-  grid-template-columns: 50px 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 16px;
   padding: 16px 20px;
   background-color: #1a1f2e;
@@ -255,13 +197,7 @@ onMounted(() => {
   color: #3a57e8;
 }
 
-.status-filter {
-  margin-left: auto;
-}
 
-.filter-select {
-  min-width: 120px;
-}
 
 .table-body {
   max-height: 500px;
@@ -270,7 +206,7 @@ onMounted(() => {
 
 .log-row {
   display: grid;
-  grid-template-columns: 50px 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 16px;
   padding: 16px 20px;
   border-bottom: 1px solid #2a2f3e;
@@ -294,17 +230,6 @@ onMounted(() => {
   font-size: 14px;
 }
 
-.checkbox-cell {
-  justify-content: center;
-}
-
-.log-checkbox, .select-all-checkbox {
-  width: 18px;
-  height: 18px;
-  accent-color: #3a57e8;
-  cursor: pointer;
-}
-
 .order-number {
   font-weight: 500;
   color: #3a57e8;
@@ -325,12 +250,12 @@ onMounted(() => {
   width: fit-content;
 }
 
-.status-badge.end {
+.status-badge.delivered {
   background-color: #13c572;
   color: white;
 }
 
-.status-badge.running {
+.status-badge.delivering {
   background-color: #3a57e8;
   color: white;
 }
@@ -346,6 +271,8 @@ onMounted(() => {
   border-radius: 50%;
   background-color: currentColor;
 }
+
+
 
 /* 페이지네이션 */
 .pagination {
@@ -409,17 +336,13 @@ onMounted(() => {
 /* 반응형 디자인 */
 @media (max-width: 768px) {
   .table-header, .log-row {
-    grid-template-columns: 40px 1fr 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 12px;
     padding: 12px 16px;
   }
   
   .header-cell, .row-cell {
     font-size: 12px;
-  }
-  
-  .filter-select {
-    min-width: 100px;
   }
 }
 
@@ -429,17 +352,13 @@ onMounted(() => {
   }
   
   .table-header, .log-row {
-    grid-template-columns: 30px 1fr 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 8px;
     padding: 8px 12px;
   }
   
   .header-cell, .row-cell {
     font-size: 11px;
-  }
-  
-  .filter-select {
-    min-width: 80px;
   }
 }
 </style> 

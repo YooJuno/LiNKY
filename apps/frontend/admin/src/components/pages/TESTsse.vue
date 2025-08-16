@@ -52,7 +52,7 @@
       </div>
     </div>
 
-    <div class="content-area">
+        <div class="content-area">
       <div class="streaming-section">
         <h3>실시간 스트리밍 데이터</h3>
         <div class="streaming-container">
@@ -75,45 +75,101 @@
             </div>
           </div>
 
-                     <!-- 로봇 스트리밍 메시지 섹션 -->
-           <div v-if="robotStreamingMessages.length > 0" class="message-section">
-             <h4 class="section-title">로봇 스트리밍 데이터</h4>
-             
-             <!-- 실시간 이미지 표시 -->
-             <div v-if="currentImage" class="image-display-section">
-               <h5 class="image-title">실시간 로봇 이미지</h5>
-               <div class="image-container">
-                 <img 
-                   :src="currentImage" 
-                   alt="로봇 스트리밍 이미지" 
-                   class="streaming-image"
-                 />
-                 <div class="image-info">
-                   <span class="image-timestamp">수신 시간: {{ formatTime(imageTimestamp) }}</span>
-                 </div>
-               </div>
-             </div>
-             
-             <div 
-               v-for="(message, index) in robotStreamingMessages" 
-               :key="`robot-${index}`"
-               class="message-item"
-               :class="message.event"
-             >
-               <div class="message-header">
-                 <span class="event-type">{{ message.event }}</span>
-                 <span class="timestamp">{{ formatTime(message.timestamp) }}</span>
-               </div>
-               <div class="message-content">
-                 <pre>{{ message.data }}</pre>
-               </div>
-             </div>
-           </div>
+          <!-- 로봇 스트리밍 메시지 섹션 -->
+          <div v-if="robotStreamingMessages.length > 0" class="message-section">
+            <h4 class="section-title">로봇 스트리밍 데이터</h4>
+            
+            <!-- 실시간 이미지 표시 -->
+            <div v-if="currentImage" class="image-display-section">
+              <h5 class="image-title">실시간 로봇 이미지</h5>
+              <div class="image-container">
+                <img 
+                  :src="currentImage" 
+                  alt="로봇 스트리밍 이미지" 
+                  class="streaming-image"
+                />
+                <div class="image-info">
+                  <span class="image-timestamp">수신 시간: {{ formatTime(imageTimestamp) }}</span>
+                </div>
+              </div>
+            </div>
+            
+            <div 
+              v-for="(message, index) in robotStreamingMessages" 
+              :key="`robot-${index}`"
+              class="message-item"
+              :class="message.event"
+            >
+              <div class="message-header">
+                <span class="event-type">{{ message.event }}</span>
+                <span class="timestamp">{{ formatTime(message.timestamp) }}</span>
+              </div>
+              <div class="message-content">
+                <pre>{{ message.data }}</pre>
+              </div>
+            </div>
+          </div>
 
           <!-- 메시지가 없을 때 -->
           <div v-if="messages.length === 0" class="no-messages">
             <v-icon size="48" color="#8a92a6">mdi-message-text</v-icon>
             <p>스트리밍 데이터가 없습니다.</p>
+            <p>스트리밍을 시작해주세요.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 로봇 위치 데이터 섹션 -->
+      <div class="location-section">
+        <h3>로봇 위치 데이터</h3>
+        <div class="location-container">
+          <!-- 실시간 위치 표시 -->
+          <div v-if="currentLocation" class="location-display-section">
+            <h5 class="location-title">실시간 로봇 위치</h5>
+            <div class="location-info-container">
+              <div class="location-info">
+                <span class="location-label">위도:</span>
+                <span class="location-value">{{ getLatitude() }}</span>
+              </div>
+              <div class="location-info">
+                <span class="location-label">경도:</span>
+                <span class="location-value">{{ getLongitude() }}</span>
+              </div>
+              <div class="location-info">
+                <span class="location-label">수신 시간:</span>
+                <span class="location-timestamp">{{ formatTime(locationTimestamp) }}</span>
+              </div>
+              <div class="location-info">
+                <span class="location-label">좌표:</span>
+                <span class="location-coordinates">{{ currentLocation }}</span>
+              </div>
+            </div>
+          </div>
+          
+          <!-- 위치 메시지 목록 -->
+          <div v-if="locationMessages.length > 0" class="location-messages-section">
+            <h5 class="location-messages-title">위치 업데이트 기록</h5>
+            <div class="location-messages-list">
+              <div 
+                v-for="(message, index) in locationMessages" 
+                :key="`location-${index}`"
+                class="location-message-item"
+              >
+                <div class="location-message-header">
+                  <span class="location-event-type">{{ message.event }}</span>
+                  <span class="location-message-timestamp">{{ formatTime(message.timestamp) }}</span>
+                </div>
+                <div class="location-message-content">
+                  <pre>{{ message.data }}</pre>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- 위치 데이터가 없을 때 -->
+          <div v-if="!currentLocation && locationMessages.length === 0" class="no-location-data">
+            <v-icon size="48" color="#8a92a6">mdi-map-marker</v-icon>
+            <p>위치 데이터가 없습니다.</p>
             <p>스트리밍을 시작해주세요.</p>
           </div>
         </div>
@@ -186,6 +242,8 @@ const connectionLogs = ref([])
 const lastUpdateTime = ref('없음')
 const currentImage = ref(null)
 const imageTimestamp = ref(null)
+const currentLocation = ref(null)
+const locationTimestamp = ref(null)
 
 // Settings
 const robotId = ref('1')
@@ -200,6 +258,10 @@ const generalMessages = computed(() => {
 
 const robotStreamingMessages = computed(() => {
   return messages.value.filter(msg => msg.event === 'robotStreamingImage')
+})
+
+const locationMessages = computed(() => {
+  return messages.value.filter(msg => msg.event === 'updateLocation')
 })
 
 // SSE 관련
@@ -242,6 +304,11 @@ const startStreaming = async () => {
     // 특정 이벤트 수신 (robotStreamingImage)
     eventSource.addEventListener('robotStreamingImage', (event) => {
       handleRobotStreamingImage(event)
+    })
+
+    // 특정 이벤트 수신 (updateLocation)
+    eventSource.addEventListener('updateLocation', (event) => {
+      handleUpdateLocation(event)
     })
 
     // 에러 처리
@@ -359,6 +426,39 @@ const handleRobotStreamingImage = (event) => {
   updateLastUpdateTime()
 }
 
+const handleUpdateLocation = (event) => {
+  const message = {
+    event: 'updateLocation',
+    data: event.data,
+    timestamp: new Date()
+  }
+
+  messages.value.unshift(message)
+  if (messages.value.length > 100) {
+    messages.value = messages.value.slice(0, 100)
+  }
+
+  try {
+    const data = JSON.parse(event.data)
+    // 백엔드에서 보내는 데이터 구조에 맞게 수정
+    // Map.of("robotId", robotId, "latitude", latitude, "longitude", longitude, "timestamp", System.currentTimeMillis())
+    if (data.latitude && data.longitude) {
+      currentLocation.value = `${data.latitude}, ${data.longitude}`
+      locationTimestamp.value = new Date()
+      addLog('success', `로봇 위치 갱신 완료: ${currentLocation.value}`)
+      console.log('위치 데이터 수신:', data)
+      console.log('현재 위치:', currentLocation.value)
+    } else {
+      addLog('warning', '위치 데이터에 위도/경도 정보가 없습니다')
+    }
+  } catch (e) {
+    addLog('error', `위치 데이터 파싱 실패: ${e.message}`)
+    console.error('위치 데이터 파싱 오류:', e)
+  }
+
+  updateLastUpdateTime()
+}
+
 
 const clearMessages = () => {
   messages.value = []
@@ -370,7 +470,11 @@ const clearMessages = () => {
     imageTimestamp.value = null
   }
   
-  addLog('info', '메시지 목록 및 이미지 지워짐')
+  // 위치 데이터 초기화
+  currentLocation.value = null
+  locationTimestamp.value = null
+  
+  addLog('info', '메시지 목록, 이미지, 위치 데이터 지워짐')
 }
 
 const addLog = (type, message) => {
@@ -402,6 +506,19 @@ const formatTime = (timestamp) => {
   })
 }
 
+// 위치 데이터 분리 함수들
+const getLatitude = () => {
+  if (!currentLocation.value) return ''
+  const coords = currentLocation.value.split(', ')
+  return coords[0] || ''
+}
+
+const getLongitude = () => {
+  if (!currentLocation.value) return ''
+  const coords = currentLocation.value.split(', ')
+  return coords[1] || ''
+}
+
 // Lifecycle
 onMounted(() => {
   addLog('info', 'SSE 테스트 페이지 로드됨')
@@ -414,6 +531,10 @@ onUnmounted(() => {
   if (currentImage.value) {
     URL.revokeObjectURL(currentImage.value)
   }
+  
+  // 위치 데이터 초기화
+  currentLocation.value = null
+  locationTimestamp.value = null
 })
 </script>
 
@@ -479,19 +600,19 @@ onUnmounted(() => {
 
 .content-area {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 20px;
   flex: 1;
 }
 
-.streaming-section, .settings-section {
+.streaming-section, .location-section, .settings-section {
   background-color: #1a1f2e;
   border-radius: 8px;
   padding: 20px;
   border: 1px solid #2a2f3e;
 }
 
-.streaming-section h3, .settings-section h3 {
+.streaming-section h3, .location-section h3, .settings-section h3 {
   margin: 0 0 16px 0;
   font-size: 18px;
   font-weight: bold;
@@ -567,6 +688,51 @@ onUnmounted(() => {
   font-size: 12px;
 }
 
+.location-display-section {
+  margin-bottom: 20px;
+  padding: 16px;
+  background-color: #1a1f2e;
+  border-radius: 8px;
+  border: 2px solid #13c572;
+}
+
+.location-title {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: bold;
+  color: #13c572;
+}
+
+.location-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.location-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.location-label {
+  color: #8a92a6;
+  font-size: 12px;
+}
+
+.location-value {
+  color: #ffffff;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.location-timestamp {
+  color: #8a92a6;
+  font-size: 12px;
+}
+
 .message-item {
   margin-bottom: 12px;
   padding: 12px;
@@ -577,6 +743,10 @@ onUnmounted(() => {
 
 .message-item.robotStreamingImage {
   border-left-color: #13c572;
+}
+
+.message-item.updateLocation {
+  border-left-color: #ff6b35;
 }
 
 .message-header {
@@ -597,6 +767,149 @@ onUnmounted(() => {
 
 .message-item.robotStreamingImage .event-type {
   background-color: #13c572;
+}
+
+.message-item.updateLocation .event-type {
+  background-color: #ff6b35;
+}
+
+/* 위치 데이터 섹션 스타일 */
+.location-container {
+  height: 400px;
+  overflow-y: auto;
+  background-color: #222738;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.location-display-section {
+  background-color: #1a1f2e;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 2px solid #ff6b35;
+}
+
+.location-title {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: bold;
+  color: #ff6b35;
+}
+
+.location-info-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.location-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.location-label {
+  font-weight: 600;
+  color: #8a92a6;
+  min-width: 80px;
+  font-size: 13px;
+}
+
+.location-value {
+  color: #13c572;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.location-timestamp {
+  color: #ff6b35;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.location-coordinates {
+  color: #ffffff;
+  font-weight: 500;
+  font-size: 13px;
+  background-color: #374151;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+/* 위치 메시지 섹션 */
+.location-messages-section {
+  margin-bottom: 16px;
+}
+
+.location-messages-title {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: bold;
+  color: #ff6b35;
+  padding: 8px 12px;
+  background-color: rgba(255, 107, 53, 0.1);
+  border-radius: 4px;
+  border-left: 3px solid #ff6b35;
+}
+
+.location-messages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.location-message-item {
+  padding: 12px;
+  background-color: #2a2f3e;
+  border-radius: 6px;
+  border-left: 4px solid #ff6b35;
+}
+
+.location-message-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.location-event-type {
+  background-color: #ff6b35;
+  color: white;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.location-message-timestamp {
+  color: #8a92a6;
+  font-size: 12px;
+}
+
+.location-message-content pre {
+  margin: 0;
+  color: #ffffff;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 위치 데이터가 없을 때 */
+.no-location-data {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #8a92a6;
+  text-align: center;
+}
+
+.no-location-data p {
+  margin: 8px 0;
+  font-size: 14px;
 }
 
 .timestamp {
@@ -730,6 +1043,16 @@ onUnmounted(() => {
 }
 
 /* 반응형 디자인 */
+@media (max-width: 1200px) {
+  .content-area {
+    grid-template-columns: 1fr 1fr;
+  }
+  
+  .settings-section {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 768px) {
   .content-area {
     grid-template-columns: 1fr;

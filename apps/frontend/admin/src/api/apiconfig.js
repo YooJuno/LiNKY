@@ -4,6 +4,7 @@ import axios from 'axios'
 const apiClient = axios.create({
   baseURL: '/api',
   timeout: 1000,
+  withCredentials: true, // 쿠키 자동 전송 설정
   headers: {
     'Content-Type': 'application/json',
   }
@@ -12,12 +13,7 @@ const apiClient = axios.create({
 // 요청 인터셉터
 apiClient.interceptors.request.use(
   (config) => {
-    // 토큰이 있으면 헤더에 추가
-    const token = localStorage.getItem('adminToken')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
-    
+    // 쿠키 기반 인증으로 변경되어 토큰 헤더 제거
     console.log('API 요청:', config.method?.toUpperCase(), config.url)
     return config
   },
@@ -36,9 +32,10 @@ apiClient.interceptors.response.use(
   (error) => {
     console.error('API 응답 오류:', error.response?.status, error.response?.data)
     
-    // 401 Unauthorized 처리
+    // 401 Unauthorized 처리 (세션 만료)
     if (error.response?.status === 401) {
-      localStorage.removeItem('adminToken')
+      console.log('세션 만료 또는 인증 실패')
+      // 로그인 페이지로 리다이렉트
       window.location.href = '/'
     }
     

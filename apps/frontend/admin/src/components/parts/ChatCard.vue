@@ -128,9 +128,11 @@ onMounted(() => {
   min-height: 280px;
   display: flex;
   flex-direction: column;
+  
 }
 
 .card-header {
+  
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -145,11 +147,45 @@ onMounted(() => {
   font-size: 18px;
   font-weight: bold;
   cursor: pointer;
-  transition: color 0.3s ease;
+  padding: 8px 16px;
+  border-radius: 8px;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.card-title-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+  transition: left 0.5s;
+}
+
+.card-title-btn:hover::before {
+  left: 100%;
 }
 
 .card-title-btn:hover {
-  color: #3a57e8;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.card-title-btn:active {
+  transform: translateY(0);
+}
+
+/* Chat 버튼 특별 스타일 */
+.chat-btn {
+  background: linear-gradient(135deg, #8b5cf6, #a78bfa);
+  color: white;
+}
+
+.chat-btn:hover {
+  background: linear-gradient(135deg, #9b6c06, #b78bfa);
 }
 
 .card-content {

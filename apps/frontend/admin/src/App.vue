@@ -5,6 +5,7 @@ import Sidebar from './components/parts/Sidebar.vue'
 import Header from './components/parts/Header.vue'
 import SettingsModal from './components/parts/SettingsModal.vue'
 import NotificationModal from './components/parts/NotificationModal.vue'
+import NotFound from './components/pages/NotFound.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,8 +13,14 @@ const router = useRouter()
 // 현재 라우트가 로그인 페이지인지 확인
 const isLoginPage = computed(() => route.name === 'Login')
 
-// 로그인 페이지가 아닌 경우에만 레이아웃 컴포넌트 표시
-const showLayout = computed(() => !isLoginPage.value)
+// 현재 라우트가 404 페이지인지 확인
+const isNotFoundPage = computed(() => route.name === 'NotFound')
+
+// 레이아웃을 표시하지 않을 페이지들 (로그인, 404)
+const hideLayoutPages = computed(() => isLoginPage.value || isNotFoundPage.value)
+
+// 레이아웃을 표시할지 결정
+const showLayout = computed(() => !hideLayoutPages.value)
 
 // 모달 상태 관리
 const showSettingsModal = ref(false)
