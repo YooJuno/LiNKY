@@ -38,8 +38,11 @@ export const useAppStore = defineStore('app', () => {
   const goToHowToUse = () => {
     const currentParams = window.location.search
     const url = `/customer/how-to-use${currentParams}`
+    console.log('🚀 how-to-use 화면으로 이동:', url)
+    
+    // 라우터 이동
     router.push(url)
-    console.log('화면 전환: how-to-use (URL 파라미터 유지)', url)
+    console.log('✅ 화면 전환: how-to-use (URL 파라미터 유지)', url)
   }
 
   const goToTermsAgreement = () => {

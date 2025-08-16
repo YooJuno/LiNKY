@@ -1,15 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-// 컴포넌트들을 동적 import로 로드
-const WelcomeScreen = () => import('../components/01_WelcomeScreen.vue')
-const HowToUseScreen = () => import('../components/02_HowToUseScreen.vue')
-const TermsAgreementScreen = () => import('../components/03_TermsAgreementScreen.vue')
-const PhotoSelectionScreen = () => import('../components/04_PhotoSelectionScreen.vue')
-const CameraCapture = () => import('../components/05_CameraCapture.vue')
-const LocationSettingScreen = () => import('../components/07_LocationSettingScreen.vue')
-const DeliveryTrackingScreen = () => import('../components/08_DeliveryTrackingScreen.vue')
-const FoodCompartmentScreen = () => import('../components/10_FoodCompartmentScreen.vue')
-const SurveyScreen = () => import('../components/11_SurveyScreen.vue')
+// 컴포넌트들을 정적 import로 로드 (MIME 타입 오류 방지)
+import WelcomeScreen from '../components/01_WelcomeScreen.vue'
+import HowToUseScreen from '../components/02_HowToUseScreen.vue'
+import TermsAgreementScreen from '../components/03_TermsAgreementScreen.vue'
+import PhotoSelectionScreen from '../components/04_PhotoSelectionScreen.vue'
+import CameraCapture from '../components/05_CameraCapture.vue'
+import LocationSettingScreen from '../components/07_LocationSettingScreen.vue'
+import DeliveryTrackingScreen from '../components/08_DeliveryTrackingScreen.vue'
+import FoodCompartmentScreen from '../components/10_FoodCompartmentScreen.vue'
+import SurveyScreen from '../components/11_SurveyScreen.vue'
 
 const routes = [
   {
