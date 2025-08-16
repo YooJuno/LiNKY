@@ -60,7 +60,7 @@ export const apiFunctions = {
 
   // 주문 위치 설정
   setOrderLocation: (orderId, locationData) => {
-    return api.post(`${API_ENDPOINTS.ORDER_LOCATION}/${orderId}/location`, locationData)
+    return api.patch(`${API_ENDPOINTS.ORDER_LOCATION}/${orderId}/location`, locationData)
   },
 
   // 스트리밍 테스트
