@@ -132,7 +132,7 @@
 import { onMounted, ref, onUnmounted, computed, watch } from 'vue'
 import { useAppStore } from '../stores/appStore'
 import DeliveryCompleteModal from './09_DeliveryCompleteModal.vue'
-import { api, testStreaming } from '../config/api'
+import { api, getStreamingUrl } from '../config/api'
 
 const appStore = useAppStore()
 const { 
@@ -320,7 +320,7 @@ const checkBackendConnection = async () => {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 3000)
     
-    const response = await testStreaming()
+    const response = await getStreamingUrl()
     
     clearTimeout(timeoutId)
     return true // 연결 시도가 성공하면 true
