@@ -101,15 +101,13 @@ const cameraError = ref(false)
 const cameraStatus = ref('카메라 로딩 중...')
 const isCapturing = ref(false)
 const isFrontCamera = ref(true) // true: 전면 카메라, false: 후면 카메라
-const { goToLocationSetting, parseUrlParameters } = useAppStore()
+const appStore = useAppStore()
+const { goToLocationSetting, parseUrlParameters } = appStore
 
 const showFaceRecognitionModal = ref(false)
 const isLoading = ref(true)
 const capturedImage = ref('')
 let stream = null
-
-// useAppStore에서 URL 파라미터 값 가져오기
-const { orderCode, robotId, orderId, sectionNum } = useAppStore()
 
 // URL 파라미터 파싱 함수 (백업용)
 const getUrlParameters = () => {
@@ -123,7 +121,7 @@ const getUrlParameters = () => {
 }
 
 // useAppStore에서 저장된 값 사용
-console.log('useAppStore에서 가져온 값:', { orderCode: orderCode.value, robotId: robotId.value, orderId: orderId.value, sectionNum: sectionNum.value })
+console.log('useAppStore에서 가져온 값:', { orderCode: appStore.orderCode, robotId: appStore.robotId, orderId: appStore.orderId, sectionNum: appStore.sectionNum })
 
 const startCamera = async () => {
   console.log('카메라 시작...')
@@ -254,8 +252,7 @@ const handleNext = () => {
   if (capturedImage.value) {
     console.log('카메라 캡처에서 이미지 저장:', capturedImage.value ? '있음' : '없음')
     // useAppStore에 이미지 저장
-    const { capturedImage: globalCapturedImage } = useAppStore()
-    globalCapturedImage.value = capturedImage.value
+    appStore.capturedImage = capturedImage.value
     console.log('useAppStore에 카메라 이미지 저장 완료')
   } else {
     console.warn('카메라 이미지가 없습니다!')
@@ -271,9 +268,9 @@ const sendImageToBackend = async (base64Image) => {
     console.log('백엔드로 이미지 전송 중...')
     
     // useAppStore에서 저장된 값 사용
-    const currentOrderCode = orderCode.value
-    const currentRobotId = robotId.value
-    const currentSectionNum = sectionNum.value
+    const currentOrderCode = appStore.orderCode
+    const currentRobotId = appStore.robotId
+    const currentSectionNum = appStore.sectionNum
     
     console.log('useAppStore에서 가져온 값:', { 
       orderCode: currentOrderCode, 
@@ -325,24 +322,24 @@ onMounted(() => {
   console.log('🔍 검색 파라미터:', window.location.search)
   
   // URL 파라미터 파싱 및 상태 초기화
-  const parsedInfo = parseUrlParameters()
+  const parsedInfo = appStore.parseUrlParameters()
   console.log('✅ 파싱된 정보:', parsedInfo)
   
   // 파싱 후 상태 확인
   console.log('🎯 파싱 후 useAppStore 값:', { 
-    orderCode: orderCode.value, 
-    robotId: robotId.value, 
-    orderId: orderId.value, 
-    sectionNum: sectionNum.value 
+    orderCode: appStore.orderCode, 
+    robotId: appStore.robotId, 
+    orderId: appStore.orderId, 
+    sectionNum: appStore.sectionNum 
   })
   
   // URL 파라미터와 스토어 상태 비교
   const urlParams = new URLSearchParams(window.location.search)
   console.log('🔍 URL 파라미터 vs 스토어 상태 비교:')
-  console.log('  code:', urlParams.get('code'), 'vs', orderCode.value)
-  console.log('  robotId:', urlParams.get('robotId'), 'vs', robotId.value)
-  console.log('  orderId:', urlParams.get('orderId'), 'vs', orderId.value)
-  console.log('  sectionNum:', urlParams.get('sectionNum'), 'vs', sectionNum.value)
+  console.log('  code:', urlParams.get('code'), 'vs', appStore.orderCode)
+  console.log('  robotId:', urlParams.get('robotId'), 'vs', appStore.robotId)
+  console.log('  orderId:', urlParams.get('orderId'), 'vs', appStore.orderId)
+  console.log('  sectionNum:', urlParams.get('sectionNum'), 'vs', appStore.sectionNum)
   
   startCamera()
 })

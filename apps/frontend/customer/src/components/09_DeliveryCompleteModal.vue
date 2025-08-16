@@ -24,7 +24,8 @@ import { onMounted } from 'vue'
 import { ref } from 'vue'
 import { useAppStore } from '../stores/appStore'
 
-const { goToFoodCompartment } = useAppStore()
+const appStore = useAppStore()
+const { goToFoodCompartment } = appStore
 
 const closeModal = () => {
   // 모달 닫기 로직 (필요시 구현)

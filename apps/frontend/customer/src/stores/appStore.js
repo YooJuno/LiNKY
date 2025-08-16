@@ -10,11 +10,18 @@ export const useAppStore = defineStore('app', () => {
   const capturedImage = ref('')
   const deliveryLocation = ref(null)
   const deliveryAddress = ref('')
-  const orderCode = ref('')      // 주문번호
+  const orderCode = ref('')      // 주문코드
   const robotId = ref('')        // 로봇 ID
   const orderId = ref('')        // 주문 ID
   const sectionNum = ref('')     // 음식함 번호
   const robotPosition = ref({ latitude: 0, longitude: 0 }) // 로봇 현재 위치
+  
+  // 스토어 초기화 시 URL 파라미터 자동 파싱
+  const initializeStore = () => {
+    console.log('🚀 useAppStore 초기화 시작')
+    parseUrlParameters()
+    console.log('✅ useAppStore 초기화 완료')
+  }
   
   // 위치 전용 SSE 관련
   let locationEventSource = null
@@ -129,50 +136,60 @@ export const useAppStore = defineStore('app', () => {
 
   // URL에서 파라미터 파싱
   const parseUrlParameters = () => {
-    const urlParams = new URLSearchParams(window.location.search)
-    
-    console.log('🔍 parseUrlParameters 시작 - 현재 URL:', window.location.href)
-    console.log('🔍 검색 파라미터:', window.location.search)
-    
-    const code = urlParams.get('code')
-    const robotIdParam = urlParams.get('robotId')
-    const orderIdParam = urlParams.get('orderId')
-    const sectionNumParam = urlParams.get('sectionNum')
-    
-    console.log('🔍 파싱된 파라미터:', { code, robotIdParam, orderIdParam, sectionNumParam })
-    
-    if (code) {
-      orderCode.value = code
-      console.log('✅ orderCode 저장됨:', code)
-    }
-    
-    if (robotIdParam) {
-      robotId.value = robotIdParam
-      console.log('✅ robotId 저장됨:', robotIdParam)
-    }
-    
-    if (orderIdParam) {
-      orderId.value = orderIdParam
-      console.log('✅ orderId 저장됨:', orderIdParam)
-    }
-    
-    if (sectionNumParam) {
-      sectionNum.value = sectionNumParam
-      console.log('✅ sectionNum 저장됨:', sectionNumParam)
-    }
-    
-    console.log('🎯 최종 저장된 상태:', { 
-      orderCode: orderCode.value, 
-      robotId: robotId.value, 
-      orderId: orderId.value, 
-      sectionNum: sectionNum.value 
-    })
-    
-    return {
-      code: orderCode.value,
-      robotId: robotId.value,
-      orderId: orderId.value,
-      sectionNum: sectionNum.value
+    try {
+      const urlParams = new URLSearchParams(window.location.search)
+      
+      console.log('🔍 parseUrlParameters 시작 - 현재 URL:', window.location.href)
+      console.log('🔍 검색 파라미터:', window.location.search)
+      
+      const code = urlParams.get('code')
+      const robotIdParam = urlParams.get('robotId')
+      const orderIdParam = urlParams.get('orderId')
+      const sectionNumParam = urlParams.get('sectionNum')
+      
+      console.log('🔍 파싱된 파라미터:', { code, robotIdParam, orderIdParam, sectionNumParam })
+      
+      if (code && code.trim() !== '') {
+        orderCode.value = code.trim()
+        console.log('✅ orderCode 저장됨:', code)
+      }
+      
+      if (robotIdParam && robotIdParam.trim() !== '') {
+        robotId.value = robotIdParam.trim()
+        console.log('✅ robotId 저장됨:', robotIdParam)
+      }
+      
+      if (orderIdParam && orderIdParam.trim() !== '') {
+        orderId.value = orderIdParam.trim()
+        console.log('✅ orderId 저장됨:', orderIdParam)
+      }
+      
+      if (sectionNumParam && sectionNumParam.trim() !== '') {
+        sectionNum.value = sectionNumParam.trim()
+        console.log('✅ sectionNum 저장됨:', sectionNumParam)
+      }
+      
+      console.log('🎯 최종 저장된 상태:', { 
+        orderCode: orderCode.value, 
+        robotId: robotId.value, 
+        orderId: orderId.value, 
+        sectionNum: sectionNum.value 
+      })
+      
+      return {
+        code: orderCode.value,
+        robotId: robotId.value,
+        orderId: orderId.value,
+        sectionNum: sectionNum.value
+      }
+    } catch (error) {
+      console.error('❌ URL 파라미터 파싱 중 오류 발생:', error)
+      return {
+        code: orderCode.value,
+        robotId: robotId.value,
+        orderId: orderId.value,
+        sectionNum: sectionNum.value
+      }
     }
   }
 
@@ -238,6 +255,7 @@ export const useAppStore = defineStore('app', () => {
     robotPosition,
     
     // 함수들
+    initializeStore,
     parseUrlParameters,
     startLocationSSE,
     stopLocationSSE,

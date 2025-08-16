@@ -99,7 +99,7 @@ import { useWebSocket } from '../composables/useWebSocket'
 import { useAiChat } from '../composables/useAiChat'
 
 const appStore = useAppStore()
-const { closeChatbot, goToWelcome, robotId, sectionNum, orderCode } = appStore
+const { closeChatbot, goToWelcome } = appStore
 const { connected, messages, sendMessage: sendWebSocketMessage, setOrderCode } = useWebSocket()
 const { sendMessage: sendAiMessage, isLoading, error } = useAiChat()
 
@@ -108,14 +108,14 @@ const chatArea = ref(null)
 
 // 스마트 답변을 위한 키워드 매핑
 const smartResponses = {
-  '로봇': () => robotId.value ? `${robotId.value}번 로봇이 배달하고 있습니다.` : '로봇 정보를 확인할 수 없습니다.',
-  '음식함': () => sectionNum.value ? `${sectionNum.value}번 음식함에 음식이 담겨있습니다.` : '음식함 번호를 확인할 수 없습니다.',
-  '주문번호': () => orderCode.value ? `주문번호는 ${orderCode.value}입니다.` : '주문번호를 확인할 수 없습니다.',
+  '로봇': () => appStore.robotId ? `${appStore.robotId}번 로봇이 배달하고 있습니다.` : '로봇 정보를 확인할 수 없습니다.',
+  '음식함': () => appStore.sectionNum ? `${appStore.sectionNum}번 음식함에 음식이 담겨있습니다.` : '음식함 번호를 확인할 수 없습니다.',
+  '주문번호': () => appStore.orderCode ? `주문번호는 ${appStore.orderCode}입니다.` : '주문번호를 확인할 수 없습니다.',
   '배달': () => {
     let response = '현재 배달 진행 상황입니다.\n'
-    if (robotId.value) response += `• ${robotId.value}번 로봇이 배달 중\n`
-    if (sectionNum.value) response += `• ${sectionNum.value}번 음식함으로 이동 중\n`
-    if (orderCode.value) response += `• 주문번호: ${orderCode.value}`
+    if (appStore.robotId) response += `• ${appStore.robotId}번 로봇이 배달 중\n`
+    if (appStore.sectionNum) response += `• ${appStore.sectionNum}번 음식함으로 이동 중\n`
+    if (appStore.orderCode) response += `• 주문번호: ${appStore.orderCode}`
     return response
   }
 }

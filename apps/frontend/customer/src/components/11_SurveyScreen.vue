@@ -63,6 +63,7 @@ import { ref, computed } from 'vue'
 import { useAppStore } from '../stores/appStore'
 import { api, submitReview } from '../config/api'
 
+const appStore = useAppStore()
 const selectedRating = ref(5)
 const selectedOptions = ref([])
 const additionalFeedback = ref('')
@@ -131,11 +132,8 @@ const toggleOption = (option) => {
 
 // URL에서 주문번호 가져오기
 const getOrderCode = () => {
-  // Pinia 스토어에서 주문번호 가져오기
-  const { orderCode } = useAppStore()
-  
-  console.log('스토어의 orderCode:', orderCode.value)
-  return orderCode.value
+  console.log('스토어의 orderCode:', appStore.orderCode)
+  return appStore.orderCode
 }
 
 // 리뷰 제출 함수
