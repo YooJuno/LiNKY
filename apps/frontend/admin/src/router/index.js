@@ -13,7 +13,7 @@ import { isLoggedIn, isSessionExpired } from '../api/sessionUtils.js'
 
 // 환경에 따른 경로 설정
 const isDevelopment = import.meta.env.DEV
-const prefix = isDevelopment ? '' : '/admin'
+const prefix = isDevelopment ? '' : ''
 const baseUrl = isDevelopment ? '/admin/' : '/admin/'
 
 const routes = [
