@@ -160,7 +160,7 @@ import homerobotImage from '../assets/homerobot.png'
 const API_BASE_URL = '' // 상대 경로 사용하여 프록시 활용
 
 // 남은 시간/진행바 설정 (백엔드 SSE 위치 데이터로부터 시작)
-const totalCountdownSeconds = 30
+const totalCountdownSeconds = 600 // 10분 (600초)
 const remainingSeconds = ref(0)  // 0으로 시작 (백엔드 데이터 대기)
 const isCountdownStarted = ref(false)  // 카운트다운 시작 여부
 const initialProgressPercent = 51
@@ -839,7 +839,7 @@ const initDeliveryMap = () => {
         console.log('✅ 지도 초기화 완료 후 로봇 마커 표시 완료')
       }, 200)
     } else {
-      console.log('�� 지도 초기화 완료, 아직 로봇 위치 정보 없음')
+      console.log('📍 지도 초기화 완료, 아직 로봇 위치 정보 없음')
     }
     
     // 배달 시작 (타임라인 시작) - startDelivery 함수가 정의되지 않아 주석 처리
