@@ -148,9 +148,9 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useAppState } from '../composables/useAppState'
+import { useAppStore } from '../stores/appStore'
 
-const { goToPhotoSelection } = useAppState()
+const { goToPhotoSelection } = useAppStore()
 
 const masterAgreement = ref(false)
 const agreements = ref({

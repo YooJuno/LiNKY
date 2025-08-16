@@ -29,8 +29,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useAppState } from '../composables/useAppState'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { useAppStore } from '../stores/appStore'
 
 const props = defineProps({
   capturedImage: {
@@ -39,7 +39,7 @@ const props = defineProps({
   }
 })
 
-const { closeFaceRecognitionModal, goToLocationSetting, capturedImage } = useAppState()
+const { closeFaceRecognitionModal, goToLocationSetting, capturedImage } = useAppStore()
 
 const isLoading = ref(true)
 
@@ -54,7 +54,7 @@ const handlePrevious = () => {
 }
 
 const handleNext = () => {
-  // 모달에 표시된 이미지를 useAppState에 저장
+  // 모달에 표시된 이미지를 useAppStore에 저장
   if (props.capturedImage) {
     capturedImage.value = props.capturedImage
     console.log('얼굴 인식 모달에서 이미지 저장:', props.capturedImage ? '있음' : '없음')
