@@ -99,8 +99,8 @@ import { useWebSocket } from '../composables/useWebSocket'
 import { useAiChat } from '../composables/useAiChat'
 
 const appStore = useAppStore()
-const { closeChatbot, goToWelcome } = appStore
-const { connected, messages, sendMessage: sendWebSocketMessage, setOrderCode } = useWebSocket()
+const { goToWelcome } = appStore
+const { connected, messages, sendMessage: sendWebSocketMessage, setOrderCode, disconnect } = useWebSocket()
 const { sendMessage: sendAiMessage, isLoading, error } = useAiChat()
 
 const userInput = ref('')
@@ -178,16 +178,31 @@ const selectOption = async (option) => {
        const aiResponse = await sendAiMessage(`${option}에 대한 상담을 받고 싶습니다.`)
        console.log('AI 응답 받음:', aiResponse)
        
+       // AI 응답에서 data 필드만 추출
+       let responseContent = aiResponse
+       try {
+         // JSON 응답인 경우 data 필드 추출 시도
+         if (typeof aiResponse === 'string' && aiResponse.trim().startsWith('{')) {
+           const parsedResponse = JSON.parse(aiResponse)
+           if (parsedResponse.data) {
+             responseContent = parsedResponse.data
+             console.log('✅ AI 응답에서 data 필드 추출:', responseContent)
+           }
+         }
+       } catch (parseError) {
+         console.log('⚠️ JSON 파싱 실패, 원본 응답 사용:', aiResponse)
+       }
+       
        // AI 응답을 즉시 화면에 표시
        const botMessage = {
          sender: 'bot',
-         content: aiResponse,
+         content: responseContent,
          timestamp: getCurrentTime()
        }
        messages.value.push(botMessage)
        
        // WebSocket도 전송 (선택사항)
-       sendWebSocketMessage('bot', aiResponse)
+       sendWebSocketMessage('bot', responseContent)
      } catch (err) {
        console.error('AI 응답 실패:', err)
        
@@ -237,16 +252,31 @@ const selectOption = async (option) => {
       const aiResponse = await sendAiMessage(userQuestion)
       console.log('AI 응답 받음:', aiResponse)
       
+      // AI 응답에서 data 필드만 추출
+      let responseContent = aiResponse
+      try {
+        // JSON 응답인 경우 data 필드 추출 시도
+        if (typeof aiResponse === 'string' && aiResponse.trim().startsWith('{')) {
+          const parsedResponse = JSON.parse(aiResponse)
+          if (parsedResponse.data) {
+            responseContent = parsedResponse.data
+            console.log('✅ AI 응답에서 data 필드 추출:', responseContent)
+          }
+        }
+      } catch (parseError) {
+        console.log('⚠️ JSON 파싱 실패, 원본 응답 사용:', aiResponse)
+      }
+      
       // AI 응답을 즉시 화면에 표시
       const botMessage = {
         sender: 'bot',
-        content: aiResponse,
+        content: responseContent,
         timestamp: getCurrentTime()
       }
       messages.value.push(botMessage)
       
       // WebSocket도 전송 (선택사항)
-      sendWebSocketMessage('bot', aiResponse)
+      sendWebSocketMessage('bot', responseContent)
     } catch (err) {
       console.error('AI 응답 실패:', err)
       
@@ -276,11 +306,18 @@ const scrollToBottom = () => {
 }
 
 const closeChat = () => {
-  closeChatbot()
+  console.log('�� 챗봇 닫기 시작')
   
-  // 피니아 스토어의 goToWelcome 함수 사용 (URL 파라미터 유지)
-  console.log('welcome 화면으로 이동 시작 (URL 파라미터 유지)')
+  // WebSocket 연결 종료
+  console.log('🔌 WebSocket 연결 종료 시작')
+  disconnect()
+  console.log('✅ WebSocket 연결 종료 완료')
+  
+  // 라우터를 통해 welcome 화면으로 이동
+  console.log('📍 welcome 화면으로 이동 시작 (URL 파라미터 유지)')
   goToWelcome()
+  
+  console.log('✅ 챗봇 닫기 완료')
 }
 
 onMounted(() => {
