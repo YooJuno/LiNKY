@@ -88,7 +88,7 @@ router.beforeEach((to, from, next) => {
   
   // 세션 만료 확인
   if (isSessionExpired()) {
-    next('/Login')
+    next({ name : 'Login'})
     return
   }
   
@@ -96,7 +96,7 @@ router.beforeEach((to, from, next) => {
   if (to.meta.requiresAuth) {
     // 로그인 상태 확인
     if (!isLoggedIn()) {
-      next('/Login')
+      next({name:'Login'})
       return
     }
   }

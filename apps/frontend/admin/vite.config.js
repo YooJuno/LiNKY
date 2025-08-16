@@ -20,12 +20,12 @@ export default defineConfig({
     port: 3000,
     proxy: {
       // '/api/v1/streaming/':{                     // webrtc 발급용 api
-      //   target: 'http://172.30.1.59:8080',
+      //   target: 'http://172.30.1.59:8080','http://192.168.35.15:8080'
       //   changeOrigin: true,
       //   secure: false
       // },
       '/api': {
-        target: 'http://172.30.1.66:8080', // 백엔드 서버 주소
+        target: 'http://192.168.35.15:8080', // 백엔드 서버 주소
         changeOrigin: true,
         secure: false,
         ws: true, // 웹소켓 프록시 설정
