@@ -278,9 +278,9 @@ const scrollToBottom = () => {
 const closeChat = () => {
   closeChatbot()
   
-  // 강제로 welcome 화면으로 이동
-  console.log('welcome 화면으로 강제 이동 시작')
-  window.location.href = '/customer/welcome'
+  // 피니아 스토어의 goToWelcome 함수 사용 (URL 파라미터 유지)
+  console.log('welcome 화면으로 이동 시작 (URL 파라미터 유지)')
+  goToWelcome()
 }
 
 onMounted(() => {
