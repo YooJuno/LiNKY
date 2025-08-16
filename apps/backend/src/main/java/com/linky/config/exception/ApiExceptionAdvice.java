@@ -2,6 +2,7 @@ package com.linky.config.exception;
 
 import com.linky.api.robot.exception.RobotLocationException;
 import com.linky.config.exception.enums.ApiExceptionEnum;
+import io.jsonwebtoken.io.IOException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -55,6 +56,18 @@ public class ApiExceptionAdvice {
                 .body(ApiExceptionEntity.builder()
                         .errorCode(ApiExceptionEnum.NOT_FOUND.getCode())
                         .errorMsg(ApiExceptionEnum.NOT_FOUND.getMessage())
+                        .build());
+    }
+
+    @ExceptionHandler({IOException.class})
+    public ResponseEntity<ApiExceptionEntity> exceptionHandler(HttpServletRequest req, final IOException e) {
+        log.error("[ApiExceptionAdvice] IOException :: ", e);
+
+        return ResponseEntity
+                .status(ApiExceptionEnum.RUNTIME_EXCEPTION.getStatus())
+                .body(ApiExceptionEntity.builder()
+                        .errorCode(ApiExceptionEnum.RUNTIME_EXCEPTION.getCode())
+                        .errorMsg(e.getMessage())
                         .build());
     }
 
