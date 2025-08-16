@@ -23,9 +23,9 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'drive_controller_node = vehicle_contoller_pkg.drive_controller:main',
-            'food_bay_controller_node = vehicle_contoller_pkg.food_bay_controller:main',
             'pure_pursuit_controller_node = vehicle_contoller_pkg.pure_pursuit_controller:main',
+            'food_bay_controller_node = vehicle_contoller_pkg.food_bay_controller:main',
+            'drive_controller_node = vehicle_contoller_pkg.drive_controller:main',
             'path_planner_node = vehicle_contoller_pkg.path_planner:main',
         ]
     },

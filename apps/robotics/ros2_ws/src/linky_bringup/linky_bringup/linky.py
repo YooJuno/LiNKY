@@ -9,21 +9,22 @@ from rclpy.timer import Timer
 from rclpy.qos import QoSProfile, QoSDurabilityPolicy, QoSReliabilityPolicy
 
 from std_msgs.msg import String, Bool, Float32MultiArray
-from nav_msgs.msg import Odometry
-from geometry_msgs.msg import Point  # 좌표 변환 I/O
+from geometry_msgs.msg import Point
 
 MAX_ORDERS        = 3
 ALLOW_OVERWRITE   = True
 ARRIVE_RADIUS_M   = 1.0
-DOOR_OPEN_SEC     = 1.0
+DOOR_OPEN_SEC     = 10.0
 FACE_CACHE_DIR    = "/tmp/face_cache"
 FACE_MAX_BYTES    = 3 * 1024 * 1024
 ROBOT_ID          = 1
+ARRIVAL_TIMEOUT_SEC = 60.0   # 얼굴 인증이 없는 주문: 도착 후 자동 완료까지 대기(초)
 
-FINAL_GOAL_X = 12.34
-FINAL_GOAL_Y = -5.67
+# 복귀 목표(반드시 SLAM 좌표!)
+FINAL_GOAL_X = 1.0
+FINAL_GOAL_Y = 0.0
 
-STATE_HEARTBEAT_SEC = 0.0  # 0: heartbeat off
+RETURN_TOKEN = "__RETURN__"
 
 def _to_float(x, default=None) -> Optional[float]:
     try:
@@ -80,14 +81,16 @@ class Order:
     face_b64: str = ""
     slam_x: Optional[float] = None
     slam_y: Optional[float] = None
-    last_state_pub_ts: float = 0.0
-    initial_state_sent: bool = False  # ★ 초기 상태 1회 송신 체크
 
 class OrdersStoreNode(Node):
     def __init__(self):
         super().__init__('linky')
 
-        # ------- 런타임 설정 -------
+        # ---- 내부 타이머/미션 상태
+        self._arrival_timers: Dict[str, Timer] = {}
+        self.mission_done: bool = False
+
+        # ---- 런타임 설정
         self.max_orders       = int(MAX_ORDERS)
         self.allow_overwrite  = bool(ALLOW_OVERWRITE)
         self.arrive_radius_m  = float(ARRIVE_RADIUS_M)
@@ -96,7 +99,7 @@ class OrdersStoreNode(Node):
         self.face_max_bytes   = int(FACE_MAX_BYTES)
         os.makedirs(self.face_cache_dir, exist_ok=True)
 
-        # ------- 상태 -------
+        # ---- 상태
         self.orders: List[Order] = []
         self._stored_once = False
         self.robot_x: Optional[float] = None
@@ -107,31 +110,30 @@ class OrdersStoreNode(Node):
         self._seq_to_oid: Dict[int, str] = {}
         self._pending_xy: Dict[str, bool] = {}
 
-        # 방문 순서/인덱스
+        # 방문 순서/인덱스 (고객들 + RETURN_TOKEN)
         self.plan_order_ids: List[str] = []
         self.plan_idx: int = 0
 
         # 복귀
         self.return_goal: Optional[Tuple[float, float]] = (FINAL_GOAL_X, FINAL_GOAL_Y)
-        self.returning: bool = False
 
-        # 로봇 상태 캐시(중복 전송 방지)
+        # 로봇 상태 캐시(중복 방지)
         self._last_robot_status: Optional[str] = None
 
         self._targets_published: bool = False
 
-        # ------- 통신 -------
-
-        # 구독
+        # ---- 통신
         self.create_subscription(String, '/server/order_list', self.on_order_list, 10)
         self.create_subscription(String, '/face_match_by_order', self.on_face_match, 10)
         self.create_subscription(Point,  '/pose_xy_out', self.on_xy, 10)          # 변환 응답(seq 포함)
         self.create_subscription(String, '/visit_order', self.on_visit_order, 10)  # 플래너 방문 순서
-        self.create_subscription(Odometry, '/visual_slam/tracking/odometry', self.odom_cb, 20)
+        self.create_subscription(Float32MultiArray, '/robot_xyyaw', self.pose_cb, 20)
 
-        latched_qos = QoSProfile(depth=1,
-                                 durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
-                                 reliability=QoSReliabilityPolicy.RELIABLE)
+        latched_qos = QoSProfile(
+            depth=1,
+            durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=QoSReliabilityPolicy.RELIABLE,
+        )
 
         # 퍼블리시
         self.pub_robot_status   = self.create_publisher(String, '/robot/status', 10)
@@ -139,23 +141,57 @@ class OrdersStoreNode(Node):
         self.pub_drive_enable   = self.create_publisher(Bool,   '/drive_enable', 10)
         self.pub_face_register  = self.create_publisher(String, '/face_db/register', 10)
         self.pub_food_bay       = self.create_publisher(String, '/food_bay_cmd', 10)
-
-        self.pub_gps_req        = self.create_publisher(Point,  '/gps_ll_in', 10)             # 변환 요청(seq 포함)
+        self.pub_gps_req        = self.create_publisher(Point,  '/gps_ll_in', 10)
         self.pub_targets_xy     = self.create_publisher(Float32MultiArray, '/targets_xy', latched_qos)
         self.pub_targets_order  = self.create_publisher(String, '/targets_order',  latched_qos)
 
         self._bay_close_timers: Dict[int, Timer] = {}
 
-        # 초기 상태: WAITING
+        # 초기 상태
         self.set_robot_status("WAITING")
-        self.get_logger().info('OrdersStoreNode 준비 완료 (플래너 순서 기반 SLAM 배달)')
+        self.get_logger().info(
+            f'OrdersStoreNode 준비 (max_orders={self.max_orders}, arrive_radius={self.arrive_radius_m}m, '
+            f'door_open_sec={self.door_open_sec}s, arrival_timeout={ARRIVAL_TIMEOUT_SEC}s, return=({FINAL_GOAL_X},{FINAL_GOAL_Y}))'
+        )
 
         # 초기 모든 베이 OPEN
         for bay_num in range(1, self.max_orders + 1):
             self.publish_food_bay(bay_num, 'OPEN')
             self.get_logger().info(f"[초기화] BAY={bay_num} OPEN")
 
-    # ------------- 주문 수신 -------------
+    # ====== 유틸(타이머) ======
+    def _cancel_arrival_timer(self, order_id: str):
+        t = self._arrival_timers.pop(order_id, None)
+        if t:
+            try:
+                t.cancel()
+            except Exception:
+                pass
+            self.get_logger().info(f"[TIMER] arrival timer canceled: order={order_id}")
+
+    def _auto_deliver_timeout(self, order_id: str):
+        """얼굴 인증이 없는 주문: 도착 후 타임아웃 시 자동 완료."""
+        tgt = next((o for o in self.orders if o.orderId == order_id), None)
+        if not tgt:
+            return
+        if tgt.status not in ("READY_FOR_PICKUP", "DELIVERING"):
+            return
+
+        self.get_logger().info(f"[AUTO DELIVER] timeout reached ({ARRIVAL_TIMEOUT_SEC}s) → order={order_id}")
+        # 베이 열고 닫기 → DELIVERED
+        self.open_food_bay_then_close(tgt.spaceNum, self.door_open_sec)
+        self._mark_state(order_id, "DELIVERED")
+
+        # 다음 타깃 진행
+        self.plan_idx += 1
+        nxt_xy = self._current_target_xy()
+        if nxt_xy:
+            self.set_robot_status("WORKING")
+            self.publish_drive_enable(True)
+        else:
+            self.set_robot_status("WAITING")
+
+    # ====== 주문 수신 ======
     def on_order_list(self, msg: String):
         if self._stored_once and not self.allow_overwrite:
             self.get_logger().info('[주문 수신] 이미 저장된 주문이 있어 무시')
@@ -183,7 +219,9 @@ class OrdersStoreNode(Node):
         self._seq_to_oid.clear()
         self.plan_order_ids.clear()
         self.plan_idx = 0
-        self.returning = False
+        # 남아있을 수 있는 도착 타이머 정리
+        for oid in list(self._arrival_timers.keys()):
+            self._cancel_arrival_timer(oid)
 
         # 주문 적재 + 좌표 변환 요청 발행
         for o in arr[: self.max_orders]:
@@ -242,7 +280,7 @@ class OrdersStoreNode(Node):
 
         self._targets_published = False
 
-    # 좌표 변환 응답
+    # ====== 좌표 변환 응답 ======
     def on_xy(self, msg: Point):
         try:
             seq = int(round(float(msg.z)))
@@ -266,30 +304,38 @@ class OrdersStoreNode(Node):
         if not self._pending_xy and not self._targets_published and self.orders:
             self._start_mission_once()
 
-    # ★ 출발 시 한 번만 실행
+    # ====== 출발(1회) : 고객들 + 복귀점 퍼블리시 ======
     def _start_mission_once(self):
         if any(o.slam_x is None or o.slam_y is None for o in self.orders):
             self.get_logger().warning("[플래너 전송] 누락된 SLAM 좌표가 있어 발행 생략")
             return
 
-        # 플래너 입력 1회 발행
-        xy = Float32MultiArray()
-        flat = []
+        if not self.return_goal or not all(map(math.isfinite, self.return_goal)):
+            self.get_logger().warning("[플래너 전송] 복귀 목표 SLAM 좌표 미설정 → 발행 생략")
+            return
+
+        # 좌표(고객들 + 복귀점)
+        flat: List[float] = []
         for o in self.orders:
             flat.extend([o.slam_x, o.slam_y])
+        flat.extend([float(self.return_goal[0]), float(self.return_goal[1])])
+
+        xy = Float32MultiArray()
         xy.data = flat
         self.pub_targets_xy.publish(xy)
 
+        # ID 목록(고객들 + RETURN_TOKEN)
+        ids = [o.orderId for o in self.orders]
+        ids.append(RETURN_TOKEN)
         ids_msg = String()
-        ids_msg.data = json.dumps([o.orderId for o in self.orders], ensure_ascii=False)
+        ids_msg.data = json.dumps(ids, ensure_ascii=False)
         self.pub_targets_order.publish(ids_msg)
 
-        # 방문 순서 초기화(필요시 플래너 override)
-        if not self.plan_order_ids:
-            self.plan_order_ids = [o.orderId for o in self.orders]
-            self.plan_idx = 0
+        # 방문 순서 초기화(플래너가 /visit_order로 덮어쓸 수 있음)
+        self.plan_order_ids = ids[:]
+        self.plan_idx = 0
 
-        # ★ 출발과 동시에 "모든 주문"을 DELIVERING 상태로 전환
+        # 출발과 동시에 "모든 주문"을 DELIVERING 상태로
         for o in self.orders:
             self._mark_state(o.orderId, "DELIVERING")
 
@@ -300,13 +346,16 @@ class OrdersStoreNode(Node):
         self.set_robot_status("WORKING")
 
         self._targets_published = True
-        self.get_logger().info(f"[플래너 전송] {len(self.orders)}개 좌표 1회 발행 및 출발 (모두 DELIVERING)")
+        self.get_logger().info(f"[플래너 전송] 고객 {len(self.orders)} + 복귀 1개 → 총 {len(self.orders)+1} 점 1회 발행")
+        self.mission_done = False
 
-    # 방문 순서 수신
+    # ====== 방문 순서 수신 ======
     def on_visit_order(self, msg: String):
         try:
             ids = json.loads(msg.data)
-            ids = [str(x) for x in ids if str(x) in {o.orderId for o in self.orders}]
+            valid_ids = {o.orderId for o in self.orders}
+            valid_ids.add(RETURN_TOKEN)
+            ids = [str(x) for x in ids if str(x) in valid_ids]
         except Exception as e:
             self.get_logger().warning(f"[방문 순서] 파싱 오류: {e}")
             return
@@ -317,7 +366,7 @@ class OrdersStoreNode(Node):
         self.plan_order_ids = ids
         self.plan_idx = 0
 
-        # ★ 출발 보장이 이 경로에서 이루어질 수도 있으니, 여기서도 모두 DELIVERING 보장
+        # 이미 출발했을 수 있으니 상태 보정
         for o in self.orders:
             self._mark_state(o.orderId, "DELIVERING")
 
@@ -328,57 +377,112 @@ class OrdersStoreNode(Node):
 
         self.get_logger().info(f"[방문 순서 채택] {self.plan_order_ids}")
 
-    # ODOM & 도착 판정
-    def odom_cb(self, msg: Odometry):
-        self.robot_x = msg.pose.pose.position.x
-        self.robot_y = msg.pose.pose.position.y
-        self.check_arrival()
-
-    def _current_target(self) -> Optional[Order]:
+    # ====== 유틸: 현재 타겟 ======
+    def _current_target_id(self) -> Optional[str]:
         if 0 <= self.plan_idx < len(self.plan_order_ids):
-            oid = self.plan_order_ids[self.plan_idx]
-            for o in self.orders:
-                if o.orderId == oid:
-                    return o
+            return self.plan_order_ids[self.plan_idx]
         return None
 
-    def check_arrival(self):
-        # 복귀
-        if self.returning and self.return_goal and self.robot_x is not None and self.robot_y is not None:
-            dist_home = math.hypot(self.robot_x - self.return_goal[0], self.robot_y - self.return_goal[1])
-            if dist_home <= self.arrive_radius_m:
-                self.returning = False
-                self.publish_drive_enable(False)
-                self.set_robot_status("WAITING")
-                self.get_logger().info("[복귀 완료] 최종 목적지 도착, 대기")
-            return
+    def _current_target(self) -> Optional[Order]:
+        cid = self._current_target_id()
+        if not cid or cid == RETURN_TOKEN:
+            return None
+        for o in self.orders:
+            if o.orderId == cid:
+                return o
+        return None
 
+    def _current_target_xy(self) -> Optional[Tuple[float, float]]:
+        cid = self._current_target_id()
+        if not cid:
+            return None
+        if cid == RETURN_TOKEN:
+            return self.return_goal
         tgt = self._current_target()
-        if not tgt or self.robot_x is None or self.robot_y is None:
+        if tgt and tgt.slam_x is not None and tgt.slam_y is not None:
+            return (tgt.slam_x, tgt.slam_y)
+        return None
+
+    def _current_is_return(self) -> bool:
+        return self._current_target_id() == RETURN_TOKEN
+
+    # ====== 도착 판정 ======
+    # ✅ 여기: /robot_xyyaw에서 x,y만 사용
+    def pose_cb(self, msg: Float32MultiArray):
+        try:
+            data = list(msg.data or [])
+            if len(data) >= 2:
+                self.robot_x = float(data[0])
+                self.robot_y = float(data[1])
+                # yaw = data[2] (필요시 사용 가능)
+                self.check_arrival()
+        except Exception:
+            pass
+
+    def check_arrival(self):
+        if self.robot_x is None or self.robot_y is None:
             return
-        if tgt.slam_x is None or tgt.slam_y is None:
+
+        tgt_xy = self._current_target_xy()
+        if not tgt_xy:
             return
 
-        dist = math.hypot(self.robot_x - tgt.slam_x, self.robot_y - tgt.slam_y)
-        if dist <= self.arrive_radius_m:
-            if tgt.arrival_notified:
-                return
-            # 도착 → 주행만 정지, 상태는 계속 DELIVERING 유지 (요청사항)
-            self.publish_drive_enable(False)
-            self.get_logger().info(f"[도착] 주문={tgt.orderId}, BAY={tgt.spaceNum}")
+        dist = math.hypot(self.robot_x - tgt_xy[0], self.robot_y - tgt_xy[1])
+        if dist > self.arrive_radius_m:
+            # 주행 중
+            return
 
-            # 얼굴 DB 등록(있을 때)
-            if tgt.face_b64:
-                reg = String()
-                reg.data = json.dumps({"orderId": tgt.orderId, "image_base64": tgt.face_b64}, ensure_ascii=False)
-                self.pub_face_register.publish(reg)
-            tgt.arrival_notified = True
-        else:
-            # 주행 중 상태 유지(이미 DELIVERING)
-            if tgt.status != "DELIVERING":
-                self._mark_state(tgt.orderId, "DELIVERING")
+        # === 도착 ===
+        self.publish_drive_enable(False)
 
-    # 얼굴 인증 결과
+        # 복귀점 도착
+        if self._current_is_return():
+            self.set_robot_status("WAITING")
+
+            # 플랜 종료
+            self.plan_idx = len(self.plan_order_ids)
+            self.plan_order_ids.clear()
+
+            # 복귀 후 모든 베이 OPEN
+            for bay in range(1, self.max_orders + 1):
+                self.publish_food_bay(bay, 'OPEN')
+
+            # 남아있는 도착 타이머 모두 정리
+            for oid in list(self._arrival_timers.keys()):
+                self._cancel_arrival_timer(oid)
+
+            self.get_logger().info("[복귀 완료] 대기 상태 전환 및 플랜 종료 (모든 베이 OPEN)")
+            return
+
+        # 고객 도착 처리
+        tgt = self._current_target()
+        if not tgt:
+            return
+
+        if tgt.arrival_notified:
+            return
+
+        self.get_logger().info(f"[도착] 주문={tgt.orderId}, BAY={tgt.spaceNum}")
+
+        # 얼굴 DB 등록(있을 때)
+        if tgt.face_b64:
+            reg = String()
+            reg.data = json.dumps({"orderId": tgt.orderId, "image_base64": tgt.face_b64}, ensure_ascii=False)
+            self.pub_face_register.publish(reg)
+            self.get_logger().info(f"[FACE] 등록 요청 전송: order={tgt.orderId}")
+        tgt.arrival_notified = True
+
+        # 얼굴 이미지가 없는 주문이면 타임아웃 후 자동 완료 스케줄
+        if not tgt.face_b64 and ARRIVAL_TIMEOUT_SEC > 0.0:
+            self._cancel_arrival_timer(tgt.orderId)
+
+            def timeout_cb(order_id=tgt.orderId):
+                self._auto_deliver_timeout(order_id)
+
+            self._arrival_timers[tgt.orderId] = self.create_timer(ARRIVAL_TIMEOUT_SEC, timeout_cb)
+            self.get_logger().info(f"[ARRIVAL WAIT] order={tgt.orderId} face=NO → wait {ARRIVAL_TIMEOUT_SEC}s then auto-deliver")
+
+    # ====== 얼굴 인증 결과 ======
     def on_face_match(self, msg: String):
         try:
             data = json.loads(msg.data)
@@ -386,45 +490,29 @@ class OrdersStoreNode(Node):
             matched = bool(data.get("matched", False))
         except Exception:
             return
+
         tgt = self._current_target()
         if not tgt or order_id != tgt.orderId:
             return
 
-        # 매칭 성공 → 베이 열고 닫고 → DELIVERED
-        if tgt.status in ("READY_FOR_PICKUP", "DELIVERING") and matched:
+        # 매칭 성공 → 타이머 취소 → 베이 열고 닫고 → DELIVERED → 다음 타겟
+        if matched and tgt.status in ("READY_FOR_PICKUP", "DELIVERING"):
+            self._cancel_arrival_timer(tgt.orderId)
+
             self.open_food_bay_then_close(tgt.spaceNum, self.door_open_sec)
             self._mark_state(tgt.orderId, "DELIVERED")
+            self.get_logger().info(f"[FACE OK] order={tgt.orderId} → DELIVERED & next")
 
-            # 다음 주문
+            # 다음 타겟으로 이동(경로는 이미 있음)
             self.plan_idx += 1
-            nxt = self._current_target()
-            if nxt:
+            nxt_xy = self._current_target_xy()
+            if nxt_xy:
                 self.set_robot_status("WORKING")
                 self.publish_drive_enable(True)
             else:
-                # 모든 주문 완료 → 복귀 경로 1회 발행
-                goal = self.return_goal
-                if not goal or not all(map(math.isfinite, goal)):
-                    self.publish_drive_enable(False)
-                    self.set_robot_status("WAITING")
-                    return
-                self.returning = True
+                self.set_robot_status("WAITING")
 
-                xy = Float32MultiArray()
-                xy.data = [float(goal[0]), float(goal[1])]
-                self.pub_targets_xy.publish(xy)
-
-                ids_msg = String()
-                ids_msg.data = json.dumps([], ensure_ascii=False)  # 복귀에는 주문 없음
-                self.pub_targets_order.publish(ids_msg)
-
-                for bay_num in range(1, self.max_orders + 1):
-                    self.publish_food_bay(bay_num, 'CLOSE')
-
-                self.set_robot_status("WORKING")
-                self.publish_drive_enable(True)
-
-    # 베이 제어
+    # ====== 베이 제어 ======
     def publish_food_bay(self, bay: int, state: str):
         self.pub_food_bay.publish(String(data=f"{bay} {state}"))
 
@@ -447,15 +535,17 @@ class OrdersStoreNode(Node):
         timer = self.create_timer(duration_sec, cb)
         self._bay_close_timers[bay] = timer
 
-    # 상태 퍼블리시(중복 방지)
+    # ====== 상태 퍼블리시 ======
     def set_robot_status(self, s: str):
         if s == self._last_robot_status:
             return
         self._last_robot_status = s
         self.pub_robot_status.publish(String(data=s))
+        self.get_logger().info(f"[ROBOT] status={s}")
 
     def _publish_order_state_once(self, ord_obj: Order, state: str):
-        if ord_obj.initial_state_sent:
+        # 최초 상태 1회만
+        if ord_obj.status == state:
             return
         ord_obj.status = state
         try:
@@ -465,20 +555,12 @@ class OrdersStoreNode(Node):
         self.pub_delivery_state.publish(String(data=json.dumps({
             "orderId": oid_num, "robotId": ROBOT_ID, "state": state
         }, ensure_ascii=False)))
-        ord_obj.last_state_pub_ts = time.time()
-        ord_obj.initial_state_sent = True
+        self.get_logger().info(f"[STATE ONCE] order={ord_obj.orderId} → {state}")
 
     def _mark_state(self, order_id: str, state: str):
-        now = time.time()
         for o in self.orders:
             if o.orderId == order_id:
-                old_state = o.status
-                if old_state == state:
-                    if STATE_HEARTBEAT_SEC > 0.0 and (now - o.last_state_pub_ts) >= STATE_HEARTBEAT_SEC:
-                        self.pub_delivery_state.publish(String(data=json.dumps({
-                            "orderId": order_id, "robotId": ROBOT_ID, "state": state
-                        }, ensure_ascii=False)))
-                        o.last_state_pub_ts = now
+                if o.status == state:
                     return
                 o.status = state
                 try:
@@ -488,12 +570,12 @@ class OrdersStoreNode(Node):
                 self.pub_delivery_state.publish(String(data=json.dumps({
                     "orderId": oid_num, "robotId": ROBOT_ID, "state": state
                 }, ensure_ascii=False)))
-                o.last_state_pub_ts = now
-                self.get_logger().info(f"[상태 변경] {order_id}: {old_state} → {state}")
+                self.get_logger().info(f"[STATE] order={order_id} → {state}")
                 return
 
     def publish_drive_enable(self, enable: bool):
         self.pub_drive_enable.publish(Bool(data=bool(enable)))
+        self.get_logger().info(f"[DRIVE] enable={bool(enable)}")
 
 def main(args=None):
     rclpy.init(args=args)

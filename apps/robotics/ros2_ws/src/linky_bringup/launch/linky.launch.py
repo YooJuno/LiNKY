@@ -35,6 +35,12 @@ def generate_launch_description():
             output='screen'
         ),
         Node(
+            package='pos_converter_pkg',
+            executable='tf_broadcaster_node',
+            name='tf_broadcaster',
+            output='screen'
+        ),
+        Node(
             package='vehicle_contoller_pkg',
             executable='drive_controller_node',
             name='drive_controller',

@@ -7,15 +7,14 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, QoSDurabilityPolicy, QoSReliabilityPolicy
 
-from nav_msgs.msg import Odometry
-from std_msgs.msg import Float32MultiArray, String
+from std_msgs.msg import Float32MultiArray, String  # PoseStamped 제거
 
 # ===== 설정 =====
-DS_RESAMPLE = 0.05   # 경로 치밀화 간격 [m]
+DS_RESAMPLE  = 0.05   # 경로 치밀화 간격 [m]
 
-ODOM_TOPIC    = '/visual_slam/tracking/odometry'
-TARGETS_TOPIC = '/targets_xy'     # Float32MultiArray: [x1,y1,x2,y2,...]
-WAYPTS_TOPIC  = '/waypoints'      # Float32MultiArray: [x0,y0,x1,y1,...]
+POSE_TOPIC    = '/robot_xyyaw'     # Float32MultiArray: [x, y, yaw]
+TARGETS_TOPIC = '/targets_xy'      # Float32MultiArray: [x1,y1,x2,y2,...]
+WAYPTS_TOPIC  = '/waypoints'       # Float32MultiArray: [x0,y0,x1,y1,...]
 
 # ---------- 유틸 ----------
 def _is_finite_xy(p: Tuple[float, float]) -> bool:
@@ -64,12 +63,12 @@ class PathPlannerNode(Node):
     def __init__(self):
         super().__init__('path_planner_node')
 
-        # ODOM 상태
+        # 현재 포즈 상태
         self.have_pose = False
         self.odom_xy: Tuple[float, float] = (0.0, 0.0)
 
         # “한 번만” 계획 상태
-        self.start_xy0: Optional[Tuple[float, float]] = None  # 웨이포인트 수신 시점(또는 그 직후 첫 ODOM)의 시작점
+        self.start_xy0: Optional[Tuple[float, float]] = None  # 웨이포인트 수신 시점(또는 그 직후 첫 포즈)의 시작점
         self.planned_once: bool = False                        # 이번 미션(웨이포인트 세트)에 대해 이미 계획했는가
 
         # 타겟
@@ -86,22 +85,25 @@ class PathPlannerNode(Node):
         self.pub_visit_order = self.create_publisher(String, '/visit_order', 10)
 
         # 구독
-        self.create_subscription(Odometry, ODOM_TOPIC, self.odom_cb, 20)
+        self.create_subscription(Float32MultiArray, POSE_TOPIC, self.pose_cb, 20)
         self.create_subscription(Float32MultiArray, TARGETS_TOPIC, self.targets_cb, 10)
         self.create_subscription(String, '/targets_order', self.targets_order_cb, 10)
 
-        self.get_logger().info('path_planner_node ready (start locked at targets reception; NN only)')
+        self.get_logger().info('path_planner_node ready (start locked at targets reception; NN only; pose=/robot_xyyaw)')
 
     # ---- 콜백 ----
-    def odom_cb(self, msg: Odometry):
-        self.odom_xy = (float(msg.pose.pose.position.x), float(msg.pose.pose.position.y))
+    def pose_cb(self, msg: Float32MultiArray):
+        data = list(msg.data or [])
+        if len(data) < 2:
+            return
+        self.odom_xy = (float(data[0]), float(data[1]))
         if not _is_finite_xy(self.odom_xy):
             return
         was_ready = self.have_pose
         self.have_pose = True
 
-        # 웨이포인트는 이미 있고(planned_once False), 아직 시작점 잠금이 안 됐으면
-        # → 다음에 들어온 첫 ODOM을 시작점으로 잠그고 1회 계획
+        # 웨이포인트는 있고(planned_once False), 시작점 잠금이 안 됐으면
+        # → 다음에 들어온 첫 포즈를 시작점으로 잠그고 1회 계획
         if (not was_ready) and (not self.planned_once) and self.start_xy0 is None and self.targets_xy:
             self.start_xy0 = self.odom_xy
             self.plan_once()
@@ -133,14 +135,13 @@ class PathPlannerNode(Node):
         self.start_xy0 = None
 
         # “웨이포인트를 받은 시점의 현재 좌표”가 시작점 요구사항
-        # ODOM이 이미 준비되어 있으면 즉시 잠그고 1회 계획
+        # 포즈가 이미 준비되어 있으면 즉시 잠그고 1회 계획
         if self.have_pose and self.targets_xy:
             self.start_xy0 = self.odom_xy
             self.plan_once()
-        # 아니면 ODOM 처음 들어올 때(odom_cb) 잠그고 계획
+        # 아니면 포즈 처음 들어올 때(pose_cb) 잠그고 계획
 
     def targets_order_cb(self, msg: String):
-        # ID 배열은 경로계산엔 영향 X. 계산된 순서에 맞춰 재배열하여 /visit_order에 내보내는 용도.
         try:
             ids = json.loads(msg.data)
             assert isinstance(ids, list)
@@ -166,7 +167,7 @@ class PathPlannerNode(Node):
         start = self.start_xy0
         targets = self.targets_xy[:]
 
-        # 1) 순서 구성: 최근접 이웃(NN)만 사용
+        # 1) 순서 구성: 최근접 이웃(NN)
         order = nearest_neighbor_order(start, targets)  # [start, t1, t2, ...]
 
         if len(order) < 2:
