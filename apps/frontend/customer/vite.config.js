@@ -25,12 +25,13 @@ export default defineConfig({
     allowedHosts: ['.ngrok-free.app'],  // ✅ ngrok 주소 허용
     proxy: {
       '/api': {
-        target: 'http://218.49.207.198', // 백엔드 서버 IP
+        target: 'http://218.49.207.198', // 백엔드 서버 IP (포트 제거)
         changeOrigin: true,
+        ws: true, // SSE/WebSocket 지원 추가
         rewrite: (path) => path,
       },
       '/ws': {
-        target: 'http://218.49.207.198', // WebSocket 프록시
+        target: 'http://218.49.207.198', // WebSocket 프록시 (포트 제거)
         changeOrigin: true,
         ws: true, // WebSocket 지원
         rewrite: (path) => path,
