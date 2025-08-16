@@ -82,6 +82,10 @@ public class DeliveryServiceImpl implements DeliveryService {
 
     public void sendOrderList(int robotId) {
         List<OrderSummary> orderList = orderRepository.searchOrderList(robotId);
+
+        if (orderList == null || orderList.isEmpty()) {
+            return;
+        }
         orderRepository.updateOrderStatusByorderId(orderList);
 
         // Todo: 배포시 주석 해제 하고 배포 하세요!
