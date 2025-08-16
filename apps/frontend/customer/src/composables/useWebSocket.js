@@ -16,7 +16,7 @@ export const useWebSocket = () => {
       debug: (str) => {
         console.log('STOMP Debug:', str)
       },
-      reconnectDelay: 5000,
+      reconnectDelay: 0, // 자동 재연결 비활성화
       heartbeatIncoming: 4000,
       heartbeatOutgoing: 4000
     })
@@ -55,8 +55,18 @@ export const useWebSocket = () => {
 
   const disconnect = () => {
     if (stompClient.value) {
+      console.log('🔌 WebSocket 연결 종료 시작')
+      
+      // STOMP 클라이언트 비활성화
       stompClient.value.deactivate()
+      
+      // 연결 상태 초기화
       connected.value = false
+      stompClient.value = null
+      
+      console.log('✅ WebSocket 연결 종료 완료')
+    } else {
+      console.log('📍 WebSocket이 이미 연결되지 않음')
     }
   }
 
