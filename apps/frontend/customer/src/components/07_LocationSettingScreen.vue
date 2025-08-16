@@ -220,6 +220,7 @@ const confirmLocation = async () => {
   
   // 백엔드 API 스펙에 맞는 정확한 요청 데이터
   const requestData = {
+    orderId: parseInt(currentOrderId), // ✅ orderId 추가 (백엔드에서 요구)
     robotId: parseInt(currentRobotId), // 숫자 타입
     customerLatitude: currentLocation.value.latitude,
     customerLongitude: currentLocation.value.longitude
