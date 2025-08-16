@@ -180,31 +180,16 @@ const selectOption = async (option) => {
        const aiResponse = await sendAiMessage(`${option}에 대한 상담을 받고 싶습니다.`)
        console.log('AI 응답 받음:', aiResponse)
        
-       // AI 응답에서 data 필드만 추출
-       let responseContent = aiResponse
-       try {
-         // JSON 응답인 경우 data 필드 추출 시도
-         if (typeof aiResponse === 'string' && aiResponse.trim().startsWith('{')) {
-           const parsedResponse = JSON.parse(aiResponse)
-           if (parsedResponse.data) {
-             responseContent = parsedResponse.data
-             console.log('✅ AI 응답에서 data 필드 추출:', responseContent)
-           }
-         }
-       } catch (parseError) {
-         console.log('⚠️ JSON 파싱 실패, 원본 응답 사용:', aiResponse)
-       }
-       
-       // AI 응답을 즉시 화면에 표시
+       // AI 응답을 즉시 화면에 표시 (useAiChat에서 이미 data 필드 추출됨)
        const botMessage = {
          sender: 'bot',
-         content: responseContent,
+         content: aiResponse,
          timestamp: getCurrentTime()
        }
        messages.value.push(botMessage)
        
        // WebSocket도 전송 (선택사항)
-       sendWebSocketMessage('bot', responseContent)
+       sendWebSocketMessage('bot', aiResponse)
      } catch (err) {
        console.error('AI 응답 실패:', err)
        
@@ -254,31 +239,16 @@ const selectOption = async (option) => {
       const aiResponse = await sendAiMessage(userQuestion)
       console.log('AI 응답 받음:', aiResponse)
       
-      // AI 응답에서 data 필드만 추출
-      let responseContent = aiResponse
-      try {
-        // JSON 응답인 경우 data 필드 추출 시도
-        if (typeof aiResponse === 'string' && aiResponse.trim().startsWith('{')) {
-          const parsedResponse = JSON.parse(aiResponse)
-          if (parsedResponse.data) {
-            responseContent = parsedResponse.data
-            console.log('✅ AI 응답에서 data 필드 추출:', responseContent)
-          }
-        }
-      } catch (parseError) {
-        console.log('⚠️ JSON 파싱 실패, 원본 응답 사용:', aiResponse)
-      }
-      
-      // AI 응답을 즉시 화면에 표시
+      // AI 응답을 즉시 화면에 표시 (useAiChat에서 이미 data 필드 추출됨)
       const botMessage = {
         sender: 'bot',
-        content: responseContent,
+        content: aiResponse,
         timestamp: getCurrentTime()
       }
       messages.value.push(botMessage)
       
       // WebSocket도 전송 (선택사항)
-      sendWebSocketMessage('bot', responseContent)
+      sendWebSocketMessage('bot', aiResponse)
     } catch (err) {
       console.error('AI 응답 실패:', err)
       
