@@ -31,6 +31,7 @@ export const useAppStore = defineStore('app', () => {
   let isUnifiedSSEConnected = ref(false)
   let streamingImageData = ref(null)
   let lastStreamingUpdate = ref(null)
+  let isDeliveryComplete = ref(false) // 배달 완료 상태 추가
 
   // 네비게이션 함수들
   const goToWelcome = () => {
@@ -311,6 +312,18 @@ export const useAppStore = defineStore('app', () => {
           console.error('❌ 스트리밍 이미지 처리 실패:', err)
         }
       })
+
+      // 배달 완료 이벤트 수신
+      unifiedEventSource.addEventListener('deliveryComplete', (event) => {
+        try {
+          const data = JSON.parse(event.data)
+          console.log('📦 배달 완료 이벤트 수신:', data)
+          isDeliveryComplete.value = data.isComplete
+          console.log('✅ 배달 완료 상태 업데이트됨:', isDeliveryComplete.value)
+        } catch (err) {
+          console.error('❌ 배달 완료 이벤트 파싱 실패:', err)
+        }
+      })
       
       // 에러 처리
       unifiedEventSource.onerror = (error) => {
@@ -351,6 +364,7 @@ export const useAppStore = defineStore('app', () => {
     isUnifiedSSEConnected,
     streamingImageData,
     lastStreamingUpdate,
+    isDeliveryComplete, // 배달 완료 상태 추가
     
     // 함수들
     parseUrlParameters,

@@ -41,6 +41,8 @@
               <p class="no-image-text">스트리밍 대기 중...</p>
             </div>
           </div>
+          
+          <!-- 스트리밍 화면에서는 위치 정보를 표시하지 않음 (백그라운드에서만 수신) -->
         </div>
         
         <!-- 로딩 상태 (필요시에만) -->
@@ -141,6 +143,7 @@ const {
   isUnifiedSSEConnected,
   streamingImageData,
   lastStreamingUpdate,
+  isDeliveryComplete,
   startUnifiedSSE,
   stopUnifiedSSE
 } = appStore
@@ -158,6 +161,7 @@ const robotMarker = ref(null) // 로봇 마커
 // robotPosition은 useAppStore에서 가져옴 (07_LocationSettingScreen에서 SSE로 받은 위치 정보)
 const pickupOverlay = ref(null) // 픽업존 오버레이
 const isPickupZoneSet = ref(false) // 픽업존이 설정되었는지 여부
+const initialPickupPosition = ref(null) // 픽업존의 초기 위치 (고정)
 
 // 로봇 이미지 import
 import homerobotImage from '../assets/homerobot.png'
@@ -246,10 +250,26 @@ const toggleStreaming = () => {
     console.log('📍 스트리밍 중지, 지도로 돌아가기 (통합 SSE는 유지)')
     showStreaming.value = false
     
-    // 지도로 돌아갈 때 지도 다시 초기화
+    // 지도로 돌아갈 때 지도 다시 초기화하고 픽업존 복원
     setTimeout(() => {
       initDeliveryMap()
-    }, 100)
+      // 기존 픽업존이 있었다면 초기 위치에 복원
+      if (initialPickupPosition.value) {
+        console.log('🔄 스트리밍 종료 후 픽업존 초기 위치에 복원:', initialPickupPosition.value)
+        createPickupZone(initialPickupPosition.value.latitude, initialPickupPosition.value.longitude)
+        
+        // 로봇 마커도 업데이트
+        console.log('🔄 스트리밍 종료 후 로봇 마커 업데이트')
+        updateRobotMarker()
+      } else if (appStore.robotPosition && appStore.robotPosition.latitude && appStore.robotPosition.longitude) {
+        console.log('🔄 스트리밍 종료 후 픽업존 생성 (초기 위치)')
+        createPickupZone(appStore.robotPosition.latitude, appStore.robotPosition.longitude)
+        
+        // 로봇 마커도 업데이트
+        console.log('🔄 스트리밍 종료 후 로봇 마커 업데이트')
+        updateRobotMarker()
+      }
+스트    }, 100)
   } else {
     // 스트리밍 화면으로 이동 (기존 통합 SSE 활용)
     console.log('📍 스트리밍 화면으로 이동 (기존 통합 SSE 활용)')
@@ -348,11 +368,11 @@ const updateRobotMarker = () => {
     console.log('✅ 로봇 마커 업데이트 완료:', appStore.robotPosition)
     console.log('✅ 새 마커 객체:', robotMarker.value)
     
-    // 첫 번째 위치를 받았을 때 픽업존 설정
+    // 첫 번째 위치를 받았을 때 픽업존 설정 (초기 위치 고정)
     if (!isPickupZoneSet.value) {
       createPickupZone(appStore.robotPosition.latitude, appStore.robotPosition.longitude)
       isPickupZoneSet.value = true
-      console.log('✅ 픽업존 위치 설정 완료:', appStore.robotPosition)
+      console.log('✅ 픽업존 초기 위치 설정 완료:', appStore.robotPosition)
     }
     
   } catch (error) {
@@ -374,7 +394,17 @@ const createPickupZone = (lat, lng) => {
       pickupOverlay.value.setMap(null)
     }
     
-    const pickupPosition = new window.kakao.maps.LatLng(lat, lng)
+    // 초기 위치가 설정되지 않았을 때만 저장 (첫 번째 위치 고정)
+    if (!initialPickupPosition.value) {
+      initialPickupPosition.value = { latitude: lat, longitude: lng }
+      console.log('🎯 픽업존 초기 위치 저장됨:', initialPickupPosition.value)
+    }
+    
+    // 초기 위치가 있으면 그 위치 사용, 없으면 현재 위치 사용
+    const finalLat = initialPickupPosition.value ? initialPickupPosition.value.latitude : lat
+    const finalLng = initialPickupPosition.value ? initialPickupPosition.value.longitude : lng
+    
+    const pickupPosition = new window.kakao.maps.LatLng(finalLat, finalLng)
     
     // 픽업존 마커 HTML 생성
     const pickupMarkerContent = `
@@ -417,14 +447,18 @@ const createPickupZone = (lat, lng) => {
       yAnchor: 0
     })
     
-    console.log('픽업존 생성 완료:', { latitude: lat, longitude: lng })
+    console.log('픽업존 생성 완료:', { 
+      latitude: finalLat, 
+      longitude: finalLng,
+      isInitialPosition: !!initialPickupPosition.value
+    })
     
   } catch (error) {
     console.error('픽업존 생성 실패:', error)
   }
 }
 
-// 위치 추적 중지 (로봇 마커, 픽업존 제거)
+// 위치 추적 중지 (로봇 마커만 제거, 픽업존은 유지)
 const stopLocationTracking = () => {
   // 로봇 마커 제거
   if (robotMarker.value) {
@@ -432,16 +466,16 @@ const stopLocationTracking = () => {
     robotMarker.value = null
   }
   
-  // 픽업존 제거
-  if (pickupOverlay.value) {
-    pickupOverlay.value.setMap(null)
-    pickupOverlay.value = null
-  }
+  // 픽업존은 제거하지 않음 (사용자가 설정한 위치이므로 유지)
+  // if (pickupOverlay.value) {
+  //   pickupOverlay.value.setMap(null)
+  //   pickupOverlay.value = null
+  // }
   
-  // 픽업존 설정 상태 초기화
-  isPickupZoneSet.value = false
+  // 픽업존 설정 상태는 유지
+  // isPickupZoneSet.value = false
   
-  console.log('📍 위치 추적 중지됨 (마커 및 픽업존 제거)')
+  console.log('📍 위치 추적 중지됨 (로봇 마커만 제거, 픽업존 유지)')
 }
 
 // 위치 추적은 이제 통합 SSE 스트림에서 처리됩니다
@@ -520,8 +554,29 @@ const goBackToMap = () => {
   showStreaming.value = false
   // 스트리밍 중지
   stopStreaming()
-  // 위치 추적 중지
+  // 위치 추적 중지 (픽업존은 유지)
   stopLocationTracking()
+  
+  // 지도로 돌아갈 때 지도 다시 초기화하고 픽업존 복원
+  setTimeout(() => {
+    initDeliveryMap()
+    // 기존 픽업존이 있었다면 초기 위치에 복원
+    if (initialPickupPosition.value) {
+      console.log('🔄 에러 화면에서 지도로 돌아갈 때 픽업존 초기 위치에 복원:', initialPickupPosition.value)
+      createPickupZone(initialPickupPosition.value.latitude, initialPickupPosition.value.longitude)
+      
+      // 로봇 마커도 업데이트
+      console.log('🔄 에러 화면에서 지도로 돌아갈 때 로봇 마커 업데이트')
+      updateRobotMarker()
+    } else if (appStore.robotPosition && appStore.robotPosition.latitude && appStore.robotPosition.longitude) {
+      console.log('🔄 에러 화면에서 지도로 돌아갈 때 픽업존 생성 (초기 위치)')
+      createPickupZone(appStore.robotPosition.latitude, appStore.robotPosition.longitude)
+      
+      // 로봇 마커도 업데이트
+      console.log('🔄 에러 화면에서 지도로 돌아갈 때 로봇 마커 업데이트')
+      updateRobotMarker()
+    }
+  }, 100)
 }
 
 // 이미지 로드 성공 핸들러
@@ -731,18 +786,37 @@ onMounted(() => {
       console.log('🎯 새로운 위치:', newPosition)
       console.log('🔍 window.deliveryMap 존재 여부:', !!window.deliveryMap)
       
-      // 지도에 로봇 마커 업데이트
-      if (window.deliveryMap) {
-        console.log('🎯 updateRobotMarker 함수 호출 시도')
+      // 지도에 로봇 마커 업데이트 (지도 화면일 때만)
+      if (window.deliveryMap && !showStreaming.value) {
+        console.log('🎯 updateRobotMarker 함수 호출 시도 (지도 화면)')
         updateRobotMarker()
         console.log('✅ 로봇 마커 업데이트 완료')
         
-        // 첫 번째 위치를 받았을 때 픽업존 설정
+        // 첫 번째 위치를 받았을 때 픽업존 설정 (초기 위치 고정)
         if (!isPickupZoneSet.value) {
-          console.log('🎯 createPickupZone 함수 호출 시도')
+          console.log('🎯 createPickupZone 함수 호출 시도 (초기 위치)')
           createPickupZone(newPosition.latitude, newPosition.longitude)
           isPickupZoneSet.value = true
-          console.log('✅ 픽업존 위치 설정 완료:', newPosition)
+          console.log('✅ 픽업존 초기 위치 설정 완료:', newPosition)
+        } else {
+          console.log('🎯 픽업존이 이미 설정됨, 초기 위치 유지:', initialPickupPosition.value)
+        }
+      } else if (showStreaming.value) {
+        console.log('🎯 스트리밍 화면에서 위치 업데이트 감지됨')
+        console.log('🎯 지도 업데이트는 지도 화면으로 돌아갈 때 수행됨')
+        
+        // 첫 번째 위치를 받았을 때 픽업존 설정 상태만 업데이트 (초기 위치 고정)
+        if (!isPickupZoneSet.value) {
+          console.log('🎯 스트리밍 화면에서 픽업존 초기 위치 설정 상태 업데이트')
+          // 초기 위치 저장
+          initialPickupPosition.value = { 
+            latitude: newPosition.latitude, 
+            longitude: newPosition.longitude 
+          }
+          isPickupZoneSet.value = true
+          console.log('✅ 픽업존 초기 위치 설정 상태 업데이트 완료:', initialPickupPosition.value)
+        } else {
+          console.log('🎯 스트리밍 화면에서 픽업존이 이미 설정됨, 초기 위치 유지:', initialPickupPosition.value)
         }
       } else {
         console.log('📍 지도가 아직 초기화되지 않음, 나중에 마커 표시 예정')
@@ -755,8 +829,23 @@ onMounted(() => {
     }
   }, { deep: true })
 
-  // 백엔드 SSE 위치 데이터로부터 카운트다운 시작 (자동 시작 안함)
-  // startDeliveryCountdown()
+  // 배달 완료 상태 감시 (로봇에서 배달 완료 신호 수신 시)
+  watch(() => appStore.isDeliveryComplete, (isComplete) => {
+    if (isComplete) {
+      console.log('🎉 로봇에서 배달 완료 신호 수신!')
+      console.log('🎉 배달 완료 모달 표시')
+      
+      // 카운트다운 중지
+      if (countdownIntervalId) {
+        clearInterval(countdownIntervalId)
+        countdownIntervalId = null
+        console.log('⏹️ 카운트다운 중지됨')
+      }
+      
+      // 배달 완료 모달 표시
+      showDeliveryCompleteModal.value = true
+    }
+  })
 
   // 5초 후 자동으로 배달완료 모달 표시
   // setTimeout(() => {
@@ -1520,4 +1609,6 @@ onUnmounted(() => {
   color: #9CA3AF;
   font-family: monospace;
 }
+
+/* 스트리밍 화면에서는 위치 정보를 표시하지 않음 */
 </style>
