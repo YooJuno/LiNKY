@@ -33,10 +33,9 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-import { useAppStore } from '../stores/appStore'
+import { useAppState } from '../composables/useAppState'
 
-const { closeFoodCompartment, goToSurvey, robotId, sectionNum, orderCode } = useAppStore()
+const { closeFoodCompartment, goToSurvey, robotId, sectionNum, orderCode } = useAppState()
 
 const handleConfirm = () => {
   closeFoodCompartment()

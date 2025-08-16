@@ -120,10 +120,10 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { useAppStore } from '../stores/appStore'
+import { useAppState } from '../composables/useAppState'
 import { api, uploadFile } from '../config/api'
 
-const { goToCameraCapture, goToLocationSetting, capturedImage, orderCode } = useAppStore()
+const { goToCameraCapture, goToLocationSetting, capturedImage, orderCode } = useAppState()
 
 const fileInput = ref(null)
 const showFaceRecognitionModal = ref(false)
@@ -185,10 +185,9 @@ const handleFileSelect = async (event) => {
         showFaceRecognitionModal.value = true
       })
       
-      // useAppStore에 선택한 사진 저장 (즉시)
-      const { capturedImage: globalCapturedImage } = useAppStore()
-      globalCapturedImage.value = `data:image/jpeg;base64,${base64Image}`
-      console.log('useAppStore에 앨범 사진 저장 완료')
+      // useAppState에 선택한 사진 저장 (즉시)
+      capturedImage.value = `data:image/jpeg;base64,${base64Image}`
+      console.log('useAppState에 앨범 사진 저장 완료')
       
     } catch (error) {
       console.error('파일 처리 오류:', error)
@@ -255,7 +254,7 @@ const closeFaceRecognitionModal = () => {
 }
 
 const handleNext = () => {
-  // 모달에 표시된 이미지를 useAppStore에 저장 (이미 저장되어 있음)
+  // 모달에 표시된 이미지를 useAppState에 저장 (이미 저장되어 있음)
   console.log('앨범 선택에서 다음 버튼 클릭')
   console.log('현재 capturedImage:', capturedImage.value ? '있음' : '없음')
   

@@ -121,31 +121,18 @@
     <DeliveryCompleteModal 
       v-if="showDeliveryCompleteModal" 
       @close="showDeliveryCompleteModal = false"
-      @show-compartment="goToFoodCompartment"
+      @show-compartment="openFoodCompartment"
     />
   </div>
 </template>
 
 <script setup>
 import { onMounted, ref, onUnmounted, computed, watch } from 'vue'
-import { useAppStore } from '../stores/appStore'
+import { useAppState } from '../composables/useAppState'
 import DeliveryCompleteModal from './09_DeliveryCompleteModal.vue'
 import { api, testStreaming } from '../config/api'
 
-const { 
-  goToFoodCompartment, 
-  orderCode, 
-  robotId, 
-  orderId, 
-  sectionNum, 
-  capturedImage, 
-  deliveryLocation, 
-  deliveryAddress, 
-  robotPosition, 
-  locationEventSource, 
-  startLocationSSE, 
-  stopLocationSSE 
-} = useAppStore()
+const { openFoodCompartment, deliveryLocation, deliveryAddress, capturedImage, robotId, sectionNum, orderCode, robotPosition, locationEventSource, startLocationSSE, stopLocationSSE } = useAppState()
 const showDeliveryCompleteModal = ref(false)
 
 // 스트리밍 관련 상태
@@ -157,7 +144,7 @@ const currentImage = ref(null)
 const lastUpdateTime = ref('연결 대기 중...')
 const eventSource = ref(null) // 통합 SSE (스트리밍 + 위치 정보)
 const robotMarker = ref(null) // 로봇 마커
-// robotPosition은 useAppStore에서 가져옴 (07_LocationSettingScreen에서 SSE로 받은 위치 정보)
+// robotPosition은 useAppState에서 가져옴 (07_LocationSettingScreen에서 SSE로 받은 위치 정보)
 const pickupOverlay = ref(null) // 픽업존 오버레이
 const isPickupZoneSet = ref(false) // 픽업존이 설정되었는지 여부
 
@@ -297,7 +284,7 @@ const updateRobotMarker = () => {
   }
   
   try {
-    console.log('📍 updateRobotMarker 시작, useAppStore robotPosition:', robotPosition.value)
+    console.log('📍 updateRobotMarker 시작, useAppState robotPosition:', robotPosition.value)
     
     const newPosition = new window.kakao.maps.LatLng(
       robotPosition.value.latitude, 
@@ -757,7 +744,7 @@ const initDeliveryMap = () => {
     return
   }
   
-  // useAppStore에서 저장된 위치 정보 사용
+  // useAppState에서 저장된 위치 정보 사용
   const deliveryLat = deliveryLocation.value?.latitude || 37.5665
   const deliveryLng = deliveryLocation.value?.longitude || 126.9780
   
@@ -839,7 +826,7 @@ const initDeliveryMap = () => {
     
     console.log('배달 지도 초기화 완료')
     
-    // 지도 초기화 완료 후, useAppStore에 로봇 위치가 있으면 마커 표시
+    // 지도 초기화 완료 후, useAppState에 로봇 위치가 있으면 마커 표시
     if (robotPosition.value && robotPosition.value.latitude && robotPosition.value.longitude) {
       console.log('🎯 지도 초기화 완료 후 로봇 마커 표시 시도')
       setTimeout(() => {
@@ -847,7 +834,7 @@ const initDeliveryMap = () => {
         console.log('✅ 지도 초기화 완료 후 로봇 마커 표시 완료')
       }, 200)
     } else {
-      console.log('�� 지도 초기화 완료, 아직 로봇 위치 정보 없음')
+      console.log('📍 지도 초기화 완료, 아직 로봇 위치 정보 없음')
     }
     
     // 배달 시작 (타임라인 시작) - startDelivery 함수가 정의되지 않아 주석 처리
@@ -882,8 +869,8 @@ onMounted(() => {
   console.log('🔍 onMounted에서 robotId 확인...')
   console.log('🔍 robotId.value:', robotId.value)
   
-  // useAppStore에서 로봇 위치 정보 확인
-  console.log('🔍 useAppStore robotPosition 확인:', robotPosition.value)
+  // useAppState에서 로봇 위치 정보 확인
+  console.log('🔍 useAppState robotPosition 확인:', robotPosition.value)
   
   // 07_LocationSettingScreen에서 받은 로봇 위치가 있으면 마커 표시
   if (robotPosition.value && robotPosition.value.latitude && robotPosition.value.longitude) {

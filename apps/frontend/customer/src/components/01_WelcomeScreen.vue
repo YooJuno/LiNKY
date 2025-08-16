@@ -67,28 +67,14 @@ const showChatbot = ref(false)
 
 // URL에서 모든 파라미터 파싱
 onMounted(() => {
-  console.log('🚀 Welcome 화면 onMounted 시작')
-  console.log('🔍 현재 URL:', window.location.href)
-  console.log('🔍 검색 파라미터:', window.location.search)
-  
   const parsedInfo = parseUrlParameters()
-  console.log('✅ Welcome 화면에서 파싱된 정보:', parsedInfo)
-  
-  // 파싱 후 상태 확인
-  console.log('🎯 파싱 후 useAppStore 상태:', { 
+  console.log('Welcome 화면에서 파싱된 정보:', parsedInfo)
+  console.log('useAppState 상태:', { 
     orderCode: orderCode.value, 
     robotId: robotId.value, 
     orderId: orderId.value, 
     sectionNum: sectionNum.value 
   })
-  
-  // URL 파라미터와 스토어 상태 비교
-  const urlParams = new URLSearchParams(window.location.search)
-  console.log('🔍 URL 파라미터 vs 스토어 상태 비교:')
-  console.log('  code:', urlParams.get('code'), 'vs', orderCode.value)
-  console.log('  robotId:', urlParams.get('robotId'), 'vs', robotId.value)
-  console.log('  orderId:', urlParams.get('orderId'), 'vs', orderId.value)
-  console.log('  sectionNum:', urlParams.get('sectionNum'), 'vs', sectionNum.value)
 })
 
 const handleStart = () => {

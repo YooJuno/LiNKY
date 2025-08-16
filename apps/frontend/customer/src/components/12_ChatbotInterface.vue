@@ -177,28 +177,9 @@ const selectOption = async (option) => {
      try {
        const aiResponse = await sendAiMessage(`${option}에 대한 상담을 받고 싶습니다.`)
        console.log('AI 응답 받음:', aiResponse)
-       
-       // AI 응답을 즉시 화면에 표시
-       const botMessage = {
-         sender: 'bot',
-         content: aiResponse,
-         timestamp: getCurrentTime()
-       }
-       messages.value.push(botMessage)
-       
-       // WebSocket도 전송 (선택사항)
        sendWebSocketMessage('bot', aiResponse)
      } catch (err) {
        console.error('AI 응답 실패:', err)
-       
-       // 에러 메시지도 화면에 표시
-       const errorMessage = {
-         sender: 'bot',
-         content: `${option} 상담을 진행하겠습니다. 하단 질문에 내용을 입력해주시길 바랍니다.`,
-         timestamp: getCurrentTime()
-       }
-       messages.value.push(errorMessage)
-       
        sendWebSocketMessage('bot', `${option} 상담을 진행하겠습니다. 하단 질문에 내용을 입력해주시길 바랍니다.`)
      }
    }
@@ -236,28 +217,9 @@ const selectOption = async (option) => {
     try {
       const aiResponse = await sendAiMessage(userQuestion)
       console.log('AI 응답 받음:', aiResponse)
-      
-      // AI 응답을 즉시 화면에 표시
-      const botMessage = {
-        sender: 'bot',
-        content: aiResponse,
-        timestamp: getCurrentTime()
-      }
-      messages.value.push(botMessage)
-      
-      // WebSocket도 전송 (선택사항)
       sendWebSocketMessage('bot', aiResponse)
     } catch (err) {
       console.error('AI 응답 실패:', err)
-      
-      // 에러 메시지도 화면에 표시
-      const errorMessage = {
-        sender: 'bot',
-        content: '죄송합니다. AI 서비스에 일시적인 문제가 발생했습니다.',
-        timestamp: getCurrentTime()
-      }
-      messages.value.push(errorMessage)
-      
       sendWebSocketMessage('bot', '죄송합니다. AI 서비스에 일시적인 문제가 발생했습니다.')
     }
   }
@@ -278,9 +240,9 @@ const scrollToBottom = () => {
 const closeChat = () => {
   closeChatbot()
   
-  // 피니아 스토어의 goToWelcome 함수 사용 (URL 파라미터 유지)
-  console.log('welcome 화면으로 이동 시작 (URL 파라미터 유지)')
-  goToWelcome()
+  // 강제로 welcome 화면으로 이동
+  console.log('welcome 화면으로 강제 이동 시작')
+  window.location.href = '/customer/welcome'
 }
 
 onMounted(() => {

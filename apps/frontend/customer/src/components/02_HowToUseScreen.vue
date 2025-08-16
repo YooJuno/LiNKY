@@ -65,10 +65,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useAppStore } from '../stores/appStore'
+import { onMounted } from 'vue'
+import { useAppState } from '../composables/useAppState'
 
-const { goToTermsAgreement } = useAppStore()
+const { goToTermsAgreement } = useAppState()
 
 onMounted(() => {
   console.log('How to Use Screen mounted')
