@@ -29,7 +29,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useAppStore } from '../stores/appStore'
-import { api, setOrderLocation, getStreamingUrl } from '../config/api'
+import { api, setOrderLocation } from '../config/api'
 
 const appStore = useAppStore()
 const { 
@@ -65,7 +65,6 @@ const capturedFaceImage = ref('') // 촬영된 얼굴 이미지
 
 // SSE 연결 관련
 const robotMarker = ref(null) // 로봇 마커
-const eventSource = ref(null) // SSE 연결 관리
 
 // URL에서 파라미터 가져오기
 const getOrderId = () => {
@@ -82,7 +81,6 @@ const getOrderId = () => {
 const startRobotLocationTracking = () => {
   console.log('🚀 startRobotLocationTracking 함수 시작')
   console.log('🔍 robotId 확인:', appStore.robotId)
-  console.log('🔍 robotId 타입:', typeof appStore.robotId)
   
   if (!appStore.robotId || appStore.robotId === '') {
     console.warn('❌ robotId가 없어서 로봇 위치 추적을 시작할 수 없습니다.')
@@ -90,83 +88,30 @@ const startRobotLocationTracking = () => {
     return
   }
   
-  // robotId를 숫자로 변환 (백엔드에서 int 요구)
-  const robotId = parseInt(appStore.robotId)
-  if (isNaN(robotId)) {
-    console.error('❌ robotId를 숫자로 변환할 수 없습니다:', appStore.robotId)
-    return
-  }
-  
   try {
     console.log('🚀 로봇 위치 추적 SSE 연결 시작...')
-    console.log('📍 변환된 robotId:', robotId)
-    console.log('📍 robotId 타입:', typeof robotId)
+    console.log('📍 robotId:', appStore.robotId)
     
-    // getStreamingUrl 함수를 사용하여 SSE URL 생성
-    const sseUrl = getStreamingUrl(robotId)
-    console.log('🔍 SSE 연결 URL 구성 과정:')
-    console.log('  - API_ENDPOINTS.STREAMING:', '/v1/streaming/subscribe')
-    console.log('  - robotId:', robotId)
-    console.log('  - getStreamingUrl(robotId):', sseUrl)
-    console.log('  - 최종 URL:', sseUrl)
-    console.log('  - URL 타입:', typeof sseUrl)
+    // useAppStore의 startUnifiedSSE 사용
+    appStore.startUnifiedSSE(appStore.robotId)
     
-    // 직접 EventSource 생성 (appStore.startUnifiedSSE 대신)
-    console.log('🎯 EventSource 생성 시작...')
-    eventSource.value = new EventSource(sseUrl)
-    console.log('✅ EventSource 객체 생성 완료:', !!eventSource.value)
-    
-    // 연결 성공
-    eventSource.value.onopen = () => {
-      console.log('🎉 SSE 연결 성공!')
-      console.log('✅ EventSource URL:', eventSource.value.url)
-      console.log('✅ EventSource readyState:', eventSource.value.readyState)
-      console.log('✅ 연결된 URL:', eventSource.value.url)
-    }
-    
-    // 위치 정보 수신
-    eventSource.value.addEventListener('robotLocation', (event) => {
-      try {
-        const data = JSON.parse(event.data)
-        console.log('📍 SSE에서 위치 정보 수신:', data)
-        
-        if (data.latitude && data.longitude) {
-          appStore.robotPosition = {
-            latitude: data.latitude,
-            longitude: data.longitude
-          }
-          console.log('✅ 로봇 위치 업데이트됨:', appStore.robotPosition)
-        }
-      } catch (err) {
-        console.error('❌ 위치 정보 파싱 실패:', err)
+    // SSE 연결 상태 확인 (잠시 대기 후)
+    setTimeout(() => {
+      if (appStore.isUnifiedSSEConnected) {
+        console.log('✅ 통합 SSE 연결 성공!')
+        console.log('✅ SSE 상태:', appStore.isUnifiedSSEConnected)
+      } else {
+        console.warn('⚠️ 통합 SSE 연결 실패')
+        console.warn('⚠️ 로컬 테스트 중이라면 백엔드 서버가 실행되지 않았을 수 있습니다')
+        console.warn('⚠️ 실제 배포 환경에서는 정상적으로 작동할 것입니다')
       }
-    })
+    }, 1000)
     
-    // 스트리밍 이미지 수신
-    eventSource.value.addEventListener('robotStreamingImage', (event) => {
-      console.log('🖼️ SSE에서 스트리밍 이미지 수신:', event.data)
-      console.log('📥 받은 데이터 타입:', typeof event.data)
-      console.log('📥 받은 데이터 길이:', event.data.length)
-    })
-    
-    // 연결 에러
-    eventSource.value.onerror = (error) => {
-      console.error('❌ SSE 연결 에러 발생!')
-      console.error('❌ 에러 타입:', error.type)
-      console.error('❌ 에러 상세:', error)
-      console.error('❌ EventSource readyState:', eventSource.value?.readyState)
-      console.error('❌ EventSource URL:', eventSource.value?.url)
-    }
-    
-    console.log('✅ SSE 연결 설정 완료')
-    console.log('🎯 이제 백엔드에서 데이터를 보내면 수신됩니다!')
-    console.log('🚀 SSE 연결 설정 완료 - 커밋 준비 완료!')
+    console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료')
     
   } catch (err) {
-    console.error('💥 로봇 위치 추적 시작 실패!')
-    console.error('❌ 에러 메시지:', err.message)
-    console.error('❌ 에러 상세:', err)
-    console.error('❌ 에러 스택:', err.stack)
+    console.error('📍 로봇 위치 추적 시작 실패:', err.message)
+    console.error('📍 에러 상세:', err)
   }
 }
 
@@ -235,7 +180,6 @@ const confirmLocation = async () => {
   console.log('🔍 startRobotLocationTracking 호출 전 robotId:', appStore.robotId)
   console.log('🔍 robotId 타입:', typeof appStore.robotId)
   
-  // startRobotLocationTracking()만 호출 (startUnifiedSSE 중복 호출 제거)
   startRobotLocationTracking()
   
   console.log('🔍 startRobotLocationTracking 호출 후 통합 SSE 상태:', appStore.isUnifiedSSEConnected)
@@ -251,7 +195,13 @@ const confirmLocation = async () => {
   // 즉시 다음 화면으로 이동 (백엔드 전송 기다리지 않음)
   console.log('즉시 배송진행 화면으로 이동')
   
-  // ❌ 중복 호출 제거 - startRobotLocationTracking()에서 이미 처리됨
+  // 통합 SSE 시작 (위치 + 스트리밍)
+  if (appStore.robotId) {
+    console.log('🚀 통합 SSE 시작 (위치 + 스트리밍)')
+    appStore.startUnifiedSSE(appStore.robotId)
+  } else {
+    console.warn('⚠️ robotId가 없어서 통합 SSE 시작 불가')
+  }
   
   goToDeliveryTracking()
   
@@ -268,38 +218,15 @@ const confirmLocation = async () => {
   console.log('백그라운드에서 주문번호:', currentOrderId)
   console.log('백그라운드에서 로봇 ID:', currentRobotId)
   
-  // 백엔드 API 스펙에 맞는 정확한 요청 데이터
-  const requestData = {
-    orderId: parseInt(currentOrderId), // ✅ orderId 추가 (백엔드에서 요구)
-    robotId: parseInt(currentRobotId), // 숫자 타입
-    customerLatitude: currentLocation.value.latitude,
-    customerLongitude: currentLocation.value.longitude
-  }
-  
-  console.log('🔍 백그라운드 위치 정보 전송 요청 데이터:', requestData)
-  console.log('🔍 orderId 타입:', typeof currentOrderId, '값:', currentOrderId)
-  console.log('🔍 robotId 타입:', typeof requestData.robotId, '값:', requestData.robotId)
-  console.log('🔍 위도 타입:', typeof requestData.customerLatitude, '값:', requestData.customerLatitude)
-  console.log('🔍 경도 타입:', typeof requestData.customerLongitude, '값:', requestData.customerLongitude)
-  
   try {
-    // 백엔드 API 스펙에 맞는 정확한 형태로 요청
-    console.log('🎯 백엔드 API 스펙에 맞는 요청 전송:', requestData)
-    const result = await setOrderLocation(currentOrderId, requestData)
-    console.log('✅ 백그라운드 위치 정보 전송 성공:', result.data)
-    
+    const result = await setOrderLocation(currentOrderId, {
+      robotId: parseInt(currentRobotId), // 실제 로봇 ID 사용
+      customerLatitude: currentLocation.value.latitude,
+      customerLongitude: currentLocation.value.longitude
+    })
+    console.log('백그라운드 위치 정보 전송 성공:', result.data)
   } catch (error) {
-    console.error('❌ 위치 정보 전송 실패:', error.message)
-    
-    // 에러 응답 상세 로깅
-    if (error.response) {
-      console.error('❌ 에러 응답 상태:', error.response.status)
-      console.error('❌ 에러 응답 데이터:', error.response.data)
-    } else if (error.request) {
-      console.error('❌ 요청은 보냈지만 응답을 받지 못함:', error.request)
-    } else {
-      console.error('❌ 요청 설정 중 에러:', error.message)
-    }
+    console.error('백그라운드 위치 정보 전송 오류:', error)
   }
 }
 
