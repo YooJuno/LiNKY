@@ -81,6 +81,7 @@ const getOrderId = () => {
 const startRobotLocationTracking = () => {
   console.log('🚀 startRobotLocationTracking 함수 시작')
   console.log('🔍 robotId 확인:', appStore.robotId)
+  console.log('🔍 robotId 타입:', typeof appStore.robotId)
   
   if (!appStore.robotId || appStore.robotId === '') {
     console.warn('❌ robotId가 없어서 로봇 위치 추적을 시작할 수 없습니다.')
@@ -88,12 +89,19 @@ const startRobotLocationTracking = () => {
     return
   }
   
+  // robotId를 숫자로 변환 (백엔드에서 int 요구)
+  const robotId = parseInt(appStore.robotId)
+  if (isNaN(robotId)) {
+    console.error('❌ robotId를 숫자로 변환할 수 없습니다:', appStore.robotId)
+    return
+  }
+  
   try {
     console.log('🚀 로봇 위치 추적 SSE 연결 시작...')
-    console.log('📍 robotId:', appStore.robotId)
+    console.log('📍 변환된 robotId:', robotId)
     
-    // useAppStore의 startUnifiedSSE 사용
-    appStore.startUnifiedSSE(appStore.robotId)
+    // 숫자 타입의 robotId로 SSE 연결
+    appStore.startUnifiedSSE(robotId)
     
     // SSE 연결 상태를 더 자주 체크
     let checkCount = 0
