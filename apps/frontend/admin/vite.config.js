@@ -17,7 +17,7 @@ export default defineConfig({
     },
   },
   server: {
-    port: 3000,
+    
     proxy: {
       // '/api/v1/streaming/':{                     // webrtc 발급용 api
       //   target: 'http://172.30.1.59:8080',
