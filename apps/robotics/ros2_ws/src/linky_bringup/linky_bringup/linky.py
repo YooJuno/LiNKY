@@ -13,12 +13,12 @@ from geometry_msgs.msg import Point
 
 MAX_ORDERS        = 3
 ALLOW_OVERWRITE   = True
-ARRIVE_RADIUS_M   = 1.0
+ARRIVE_RADIUS_M   = 1.2
 DOOR_OPEN_SEC     = 10.0
 FACE_CACHE_DIR    = "/tmp/face_cache"
 FACE_MAX_BYTES    = 3 * 1024 * 1024
 ROBOT_ID          = 1
-ARRIVAL_TIMEOUT_SEC = 60.0   # 얼굴 인증이 없는 주문: 도착 후 자동 완료까지 대기(초)
+ARRIVAL_TIMEOUT_SEC = 30.0   # 얼굴 인증이 없는 주문: 도착 후 자동 완료까지 대기(초)
 
 # 복귀 목표(반드시 SLAM 좌표!)
 FINAL_GOAL_X = 1.0
@@ -363,7 +363,21 @@ class OrdersStoreNode(Node):
             self.get_logger().warning("[방문 순서] 유효한 ID 없음")
             return
 
-        self.plan_order_ids = ids
+        # --- RETURN_TOKEN은 항상 마지막으로 강제 ---
+        seen = set()
+        body = []
+        has_return = False
+        for i in ids:
+            if i == RETURN_TOKEN:
+                has_return = True
+                continue
+            if i not in seen:
+                seen.add(i)
+                body.append(i)
+        # RETURN이 안 왔더라도 안전하게 끝에 붙여줌
+        body.append(RETURN_TOKEN)
+
+        self.plan_order_ids = body
         self.plan_idx = 0
 
         # 이미 출발했을 수 있으니 상태 보정
@@ -375,7 +389,8 @@ class OrdersStoreNode(Node):
         self.publish_drive_enable(True)
         self.set_robot_status("WORKING")
 
-        self.get_logger().info(f"[방문 순서 채택] {self.plan_order_ids}")
+        self.get_logger().info(f"[방문 순서 채택 - return fixed last] {self.plan_order_ids}")
+
 
     # ====== 유틸: 현재 타겟 ======
     def _current_target_id(self) -> Optional[str]:

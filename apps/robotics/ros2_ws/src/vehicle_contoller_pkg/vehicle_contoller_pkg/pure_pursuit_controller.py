@@ -10,11 +10,11 @@ from std_msgs.msg import Float32MultiArray, Bool
 
 # ===== 설정(필요 최소) =====
 WHEELBASE         = 0.22   # m
-LOOKAHEAD         = 1.0    # m
+LOOKAHEAD         = 1.5    # m
 STEER_LIMIT_DEG   = 30.0   # deg
 TARGET_SPEED_NORM = 0.50   # [-1, 1]
 CTRL_HZ           = 30.0
-K_STEER           = 1.3    # 조향 이득
+K_STEER           = 1.0    # 조향 이득
 
 POSE_TOPIC      = '/robot_xyyaw'   # ← Float32MultiArray: [x, y, yaw]
 WAYPTS_TOPIC    = '/waypoints'
