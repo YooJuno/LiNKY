@@ -29,8 +29,8 @@
         <div class="streaming-display">
           <div class="streaming-image-container">
             <img 
-              v-if="currentImage" 
-              :src="currentImage" 
+              v-if="streamingImage" 
+              :src="streamingImage" 
               alt="로봇 스트리밍" 
               class="streaming-image"
               @load="handleImageLoad"
@@ -134,9 +134,15 @@ import { api, testStreaming } from '../config/api'
 
 const appStore = useAppStore()
 const { 
-  goToFoodCompartment, 
-  startLocationSSE, 
-  stopLocationSSE 
+  robotId, 
+  robotPosition, 
+  deliveryLocation, 
+  capturedImage, 
+  isUnifiedSSEConnected,
+  streamingImageData,
+  lastStreamingUpdate,
+  startUnifiedSSE,
+  stopUnifiedSSE
 } = appStore
 const showDeliveryCompleteModal = ref(false)
 
@@ -188,6 +194,19 @@ const robotMoveDistance = computed(() => {
   return moveRatio * timelineWidth
 })
 
+// 스트리밍 이미지 (통합 SSE에서 받은 이미지 사용)
+const streamingImage = computed(() => {
+  return appStore.streamingImageData || currentImage.value
+})
+
+// 스트리밍 업데이트 시간
+const streamingUpdateTime = computed(() => {
+  if (appStore.lastStreamingUpdate) {
+    return appStore.lastStreamingUpdate.toLocaleTimeString('ko-KR')
+  }
+  return lastUpdateTime.value
+})
+
 let countdownIntervalId = null
 
 const startDeliveryCountdown = () => {
@@ -224,7 +243,7 @@ const startCountdownFromSSE = () => {
 const toggleStreaming = () => {
   if (showStreaming.value) {
     // 스트리밍 중지하고 지도로 돌아가기
-    stopStreaming()
+    console.log('📍 스트리밍 중지, 지도로 돌아가기 (통합 SSE는 유지)')
     showStreaming.value = false
     
     // 지도로 돌아갈 때 지도 다시 초기화
@@ -232,20 +251,30 @@ const toggleStreaming = () => {
       initDeliveryMap()
     }, 100)
   } else {
-    // 스트리밍 화면으로 이동 (robotId 체크 제거)
+    // 스트리밍 화면으로 이동 (기존 통합 SSE 활용)
+    console.log('📍 스트리밍 화면으로 이동 (기존 통합 SSE 활용)')
     showStreaming.value = true
     
-    // robotId가 있으면 스트리밍 시작, 없으면 연결 시도만
-    if (appStore.robotId && appStore.robotId !== '') {
+    // 기존 통합 SSE가 연결되어 있으면 바로 스트리밍 시작
+    if (appStore.isUnifiedSSEConnected) {
+      console.log('✅ 기존 통합 SSE 연결 활용, 스트리밍 시작')
       startStreaming()
     } else {
-      console.warn('⚠️ robotId가 설정되지 않음. 스트리밍 화면만 표시합니다.')
-      // 로딩 상태 해제하고 에러 메시지 표시
-      isLoading.value = false
-      error.value = '로봇 ID가 설정되지 않았습니다.\n\n' +
-                   'URL에 robotId 파라미터를 추가해주세요:\n' +
-                   '예시: ?robotId=5&sectionNum=3&orderCode=ABC123\n\n' +
-                   '이전 화면에서 사진 촬영이 완료되지 않았을 수 있습니다.'
+      console.log('⚠️ 통합 SSE가 연결되지 않음, 연결 시도 후 스트리밍 시작')
+      if (appStore.robotId) {
+        appStore.startUnifiedSSE(appStore.robotId)
+        setTimeout(() => {
+          startStreaming()
+        }, 1000)
+      } else {
+        console.warn('⚠️ robotId가 설정되지 않음. 스트리밍 화면만 표시합니다.')
+        // 로딩 상태 해제하고 에러 메시지 표시
+        isLoading.value = false
+        error.value = '로봇 ID가 설정되지 않았습니다.\n\n' +
+                     'URL에 robotId 파라미터를 추가해주세요:\n' +
+                     '예시: ?robotId=5&sectionNum=3&orderCode=ABC123\n\n' +
+                     '이전 화면에서 사진 촬영이 완료되지 않았을 수 있습니다.'
+      }
     }
   }
 }
@@ -423,269 +452,45 @@ const startStreaming = async () => {
     isLoading.value = true
     error.value = null
     
-    // 스트리밍 시작 전에 기존 위치 SSE 중지
-    console.log('📍 스트리밍 시작 전에 기존 위치 SSE 중지')
-    stopLocationSSE()
+    console.log('📍 기존 통합 SSE를 통해 스트리밍 이미지 수신 중...')
     
-    // 스트리밍 전용 SSE 연결 생성 (위치 정보는 수신하지 않음)
-    const sseUrl = `${API_BASE_URL}/api/v1/streaming/subscribe/${appStore.robotId}`
-    console.log('🚀 스트리밍 전용 SSE 연결 시작:', sseUrl)
-    eventSource.value = new EventSource(sseUrl)
-    
-    // 연결 타임아웃 설정 (10초 후 연결 실패로 처리)
-    const connectionTimeout = setTimeout(() => {
-      if (eventSource.value && eventSource.value.readyState === EventSource.CONNECTING) {
-        console.error('스트리밍 SSE 연결 타임아웃')
-        eventSource.value.close()
-        error.value = '스트리밍 SSE 연결 타임아웃. 백엔드 서버를 확인해주세요.'
-        isLoading.value = false
-        isConnected.value = false
-      }
-    }, 10000)
-    
-    // 연결 성공 시 타임아웃 해제
-    eventSource.value.onopen = () => {
-      clearTimeout(connectionTimeout)
-      console.log('스트리밍 SSE 연결 성공')
-      isConnected.value = true
+    // 통합 SSE가 연결되어 있는지 확인
+    if (appStore.isUnifiedSSEConnected) {
+      console.log('✅ 통합 SSE가 이미 연결되어 있음, 스트리밍 이미지 대기 중...')
       isLoading.value = false
-      error.value = null
+      isConnected.value = true
       
-      // SSE 연결 성공 시 10분 카운트다운 시작
+      // 첫 번째 이미지를 받았을 때만 카운트다운 시작
       if (!isCountdownStarted.value) {
         startCountdownFromSSE()
-        console.log('✅ 스트리밍 SSE 연결 성공으로 카운트다운 시작!')
+        console.log('✅ 통합 SSE 연결로 카운트다운 시작!')
       }
-    }
-
-    // SSE 메시지 수신
-    eventSource.value.onmessage = (event) => {
-      console.log('📨 SSE 기본 메시지 수신:', event.data)
-      // 기본 메시지 처리 (필요시에만)
-    }
-
-    // 모든 이벤트 수신 (디버깅용)
-    eventSource.value.addEventListener('message', (event) => {
-      console.log('📨 SSE message 이벤트 수신:', event.data)
-    })
-    
-    // 모든 이벤트 타입 로깅 (디버깅용)
-    eventSource.value.addEventListener('open', (event) => {
-      console.log('🔓 SSE open 이벤트:', event.type)
-    })
-    
-    eventSource.value.addEventListener('error', (event) => {
-      console.log('❌ SSE error 이벤트:', event.type)
-    })
-    
-    // 모든 이벤트 리스너 등록 (디버깅용)
-    console.log('🔍 모든 SSE 이벤트 리스너 등록 완료')
-    console.log('🔍 현재 등록된 이벤트 타입: robotStreamingImage, message, open, error')
-
-    eventSource.value.addEventListener('robotLocation', (event) => {
-      try {
-        console.log('🔍 robotLocation 이벤트 수신:', event.data)
-        const data = JSON.parse(event.data)
-        console.log('🔍 robotLocation 이벤트 데이터:', data)
-        appStore.robotPosition = {
-          latitude: data.latitude,
-          longitude: data.longitude
-        }
-      }
-      catch(err) {
-        console.error('❌ robotStreamingImage 이벤트 수신 실패:', err.message)
-        console.error('❌ 에러 상세:', err)
-        console.error('❌ 에러 스택:', err.stack)
-        error.value = '메시지 처리에 실패했습니다: ' + err.message
-        isLoading.value = false
-      } 
-    })
-
-    
-    // robotStreamingImage 이벤트 수신 (실시간 스트리밍)
-    eventSource.value.addEventListener('robotStreamingImage', (event) => {
-      try {
-        console.log('🖼️ robotStreamingImage 이벤트 수신됨!')
-        console.log('🖼️ 이벤트 타입:', event.type)
-        console.log('🖼️ 이벤트 데이터 길이:', event.data.length)
-        console.log('🖼️ 이벤트 데이터 시작 부분:', event.data.substring(0, 100))
-        console.log('🖼️ 이벤트 데이터 끝 부분:', event.data.substring(Math.max(0, event.data.length - 100)))
+    } else {
+      console.log('⚠️ 통합 SSE가 연결되지 않음, 연결 시도...')
+      if (appStore.robotId) {
+        appStore.startUnifiedSSE(appStore.robotId)
         
-        // Base64 이미지 데이터 처리 (image/jpg;base64, 형식)
-        if (event.data.startsWith('image/jpg;base64,') || event.data.startsWith('image/jpeg;base64,')) {
-          console.log('✅ Base64 이미지 데이터 감지됨!')
-          console.log('✅ 이미지 헤더:', event.data.substring(0, event.data.indexOf(',') + 1))
-          
-          // Base64 데이터 추출 (헤더 제거)
-          const base64Data = event.data.replace(/^image\/[^;]+;base64,/, '')
-          console.log('✅ Base64 데이터 길이:', base64Data.length)
-          console.log('✅ Base64 데이터 시작 부분:', base64Data.substring(0, 50))
-          
-          try {
-            // Base64 디코딩
-            const byteCharacters = atob(base64Data)
-            console.log('✅ Base64 디코딩 성공, 바이트 수:', byteCharacters.length)
-            
-            const byteNumbers = new Array(byteCharacters.length)
-            for (let i = 0; i < byteCharacters.length; i++) {
-              byteNumbers[i] = byteCharacters.charCodeAt(i)
-            }
-            const byteArray = new Uint8Array(byteNumbers)
-            
-            // JPEG Blob 생성
-            const blob = new Blob([byteArray], { type: 'image/jpeg' })
-            console.log('✅ Blob 생성 성공, 크기:', blob.size, '바이트')
-            
-            // 이전 이미지 URL 해제
-            if (currentImage.value) {
-              URL.revokeObjectURL(currentImage.value)
-              console.log('🔄 이전 이미지 URL 해제됨')
-            }
-            
-            // 새 이미지 URL 생성
-            const imageUrl = URL.createObjectURL(blob)
-            console.log('✅ 새 이미지 URL 생성됨:', imageUrl)
-            
-            // 이미지 설정
-            currentImage.value = imageUrl
-            console.log('✅ currentImage 설정 완료')
-            
-            // 상태 업데이트
-            lastUpdateTime.value = new Date().toLocaleTimeString('ko-KR')
-            isConnected.value = true
+        // 연결 대기
+        setTimeout(() => {
+          if (appStore.isUnifiedSSEConnected) {
+            console.log('✅ 통합 SSE 연결 성공, 스트리밍 이미지 대기 중...')
             isLoading.value = false
-            error.value = null
-            console.log('✅ 상태 업데이트 완료')
+            isConnected.value = true
             
-            // 첫 번째 이미지를 받았을 때만 카운트다운 시작 (한 번만)
             if (!isCountdownStarted.value) {
               startCountdownFromSSE()
-              console.log('✅ 스트리밍 이미지 수신으로 카운트다운 시작!')
+              console.log('✅ 통합 SSE 연결로 카운트다운 시작!')
             }
-            
-          } catch (decodeError) {
-            console.error('❌ 이미지 디코딩 실패:', decodeError.message)
-            console.error('❌ 디코딩 에러 상세:', decodeError)
-            error.value = '이미지 디코딩에 실패했습니다: ' + decodeError.message
+          } else {
+            console.error('❌ 통합 SSE 연결 실패')
+            error.value = '스트리밍 연결에 실패했습니다.'
             isLoading.value = false
           }
-          return
-        }
-        
-        // Base64 이미지 데이터 직접 처리 (JSON이 아닌 경우)
-        if (event.data.startsWith('/9j/') || event.data.startsWith('iVBORw0KGgo') || event.data.length > 1000) {
-          console.log('✅ Base64 이미지 데이터 직접 감지됨!')
-          console.log('✅ 데이터 길이:', event.data.length)
-          
-          try {
-            // Base64 디코딩
-            const byteCharacters = atob(event.data)
-            console.log('✅ Base64 디코딩 성공, 바이트 수:', byteCharacters.length)
-            
-            const byteNumbers = new Array(byteCharacters.length)
-            for (let i = 0; i < byteCharacters.length; i++) {
-              byteNumbers[i] = byteCharacters.charCodeAt(i)
-            }
-            const byteArray = new Uint8Array(byteNumbers)
-            
-            // JPEG Blob 생성
-            const blob = new Blob([byteArray], { type: 'image/jpeg' })
-            console.log('✅ Blob 생성 성공, 크기:', blob.size, '바이트')
-            
-            // 이전 이미지 URL 해제
-            if (currentImage.value) {
-              URL.revokeObjectURL(currentImage.value)
-              console.log('🔄 이전 이미지 URL 해제됨')
-            }
-            
-            // 새 이미지 URL 생성
-            const imageUrl = URL.createObjectURL(blob)
-            console.log('✅ 새 이미지 URL 생성됨:', imageUrl)
-            
-            // 이미지 설정
-            currentImage.value = imageUrl
-            console.log('✅ currentImage 설정 완료')
-            
-            // 상태 업데이트
-            lastUpdateTime.value = new Date().toLocaleTimeString('ko-KR')
-            isConnected.value = true
-            isLoading.value = false
-            error.value = null
-            console.log('✅ 상태 업데이트 완료')
-            
-            // 첫 번째 이미지를 받았을 때만 카운트다운 시작 (한 번만)
-            if (!isCountdownStarted.value) {
-              startCountdownFromSSE()
-              console.log('✅ 스트리밍 이미지 수신으로 카운트다운 시작!')
-            }
-            
-          } catch (decodeError) {
-            console.error('❌ 이미지 디코딩 실패:', decodeError.message)
-            console.error('❌ 디코딩 에러 상세:', decodeError)
-            error.value = '이미지 디코딩에 실패했습니다: ' + decodeError.message
-            isLoading.value = false
-          }
-          return
-        }
-        
-        // JSON 파싱 시도 (기존 로직)
-        console.log('🔄 JSON 파싱 시도...')
-        let data
-        try {
-          data = JSON.parse(event.data)
-          console.log('✅ JSON 파싱 성공:', data)
-        } catch (parseError) {
-          console.log('⚠️ JSON 파싱 실패, 일반 텍스트로 처리:', parseError.message)
-          // 일반 텍스트인 경우 기본 처리
-          data = { type: 'text', content: event.data }
-        }
-        
-        if (data.type === 'image') {
-          console.log('✅ JSON에서 image 타입 감지됨')
-          // Base64 이미지 데이터를 Blob으로 변환
-          const byteCharacters = atob(data.image)
-          const byteNumbers = new Array(byteCharacters.length)
-          for (let i = 0; i < byteNumbers.length; i++) {
-            byteNumbers[i] = byteCharacters.charCodeAt(i)
-          }
-          const byteArray = new Uint8Array(byteNumbers)
-          
-          const blob = new Blob([byteArray], { type: 'image/jpeg' })
-          const imageUrl = URL.createObjectURL(blob)
-
-          // 이전 이미지 URL 해제
-          if (currentImage.value) {
-            URL.revokeObjectURL(currentImage.value)
-          }
-
-          currentImage.value = imageUrl
-          
-          lastUpdateTime.value = new Date().toLocaleTimeString('ko-KR')
-          isConnected.value = true
-        }
-      } catch (err) {
-        console.error('❌ robotStreamingImage 메시지 처리 실패:', err.message)
-        console.error('❌ 에러 상세:', err)
-        console.error('❌ 에러 스택:', err.stack)
-        error.value = '메시지 처리에 실패했습니다: ' + err.message
+        }, 2000)
+      } else {
+        error.value = '로봇 ID가 설정되지 않았습니다.'
         isLoading.value = false
       }
-    })
-
-    // robotLocation 이벤트 수신은 LocationSettingScreen에서 처리됩니다
-    // 여기서는 스트리밍 이미지만 처리
-
-    
-    // SSE 연결 에러
-    eventSource.value.onerror = (error) => {
-      clearTimeout(connectionTimeout)
-      console.error('❌ 스트리밍 SSE 연결 에러 발생!')
-      console.error('❌ 에러 객체:', error)
-      console.error('❌ EventSource 상태:', eventSource.value?.readyState)
-      console.error('❌ EventSource URL:', eventSource.value?.url)
-      isConnected.value = false
-      isLoading.value = false
-      error.value = '스트리밍 SSE 연결에 실패했습니다.'
     }
     
   } catch (err) {
@@ -697,11 +502,9 @@ const startStreaming = async () => {
 
 // 스트리밍 중지
 const stopStreaming = () => {
-  if (eventSource.value) {
-    eventSource.value.close()
-    eventSource.value = null
-  }
+  console.log('📍 스트리밍 중지 (통합 SSE는 유지하여 위치 추적 계속)')
   isConnected.value = false
+  // 통합 SSE는 중지하지 않음 (위치 추적을 위해)
 }
 
 
@@ -895,21 +698,20 @@ onMounted(() => {
     console.log('📍 아직 로봇 위치 정보가 없음 (위치 동의 버튼 클릭 후 SSE 연결 대기 중)')
   }
   
-  // 07_LocationSettingScreen에서 시작한 SSE 상태 확인
-  console.log('🔍 locationEventSource 상태 확인:', appStore.locationEventSource)
-  console.log('🔍 locationEventSource readyState:', appStore.locationEventSource?.readyState)
+  // 07_LocationSettingScreen에서 시작한 통합 SSE 상태 확인
+  console.log('🔍 통합 SSE 상태 확인:', appStore.isUnifiedSSEConnected)
   
-  if (appStore.locationEventSource) {
-    console.log('✅ 07_LocationSettingScreen에서 시작한 SSE가 연결되어 있음')
+  if (appStore.isUnifiedSSEConnected) {
+    console.log('✅ 07_LocationSettingScreen에서 시작한 통합 SSE가 연결되어 있음')
     console.log('✅ robotLocation 이벤트 리스너는 이미 등록되어 있음 (07_LocationSettingScreen에서)')
   } else {
-    console.log('📍 07_LocationSettingScreen에서 SSE가 아직 시작되지 않음')
-    console.log('📍 locationEventSource가 null입니다. SSE 연결을 확인해주세요.')
+    console.log('📍 07_LocationSettingScreen에서 통합 SSE가 아직 시작되지 않음')
+    console.log('📍 통합 SSE 연결을 확인해주세요.')
     
-    // 위치 SSE 안전망: 없으면 여기서 시작
+    // 통합 SSE 안전망: 없으면 여기서 시작
     if (appStore.robotId) {
-      console.log('🛡️ SSE 안전망: 08에서 위치 SSE 재연결 시도')
-      startLocationSSE(appStore.robotId)
+      console.log('🛡️ SSE 안전망: 08에서 통합 SSE 재연결 시도')
+      appStore.startUnifiedSSE(appStore.robotId)
     } else {
       console.log('⚠️ robotId가 없어서 SSE 안전망 실행 불가')
     }
@@ -966,7 +768,8 @@ onMounted(() => {
 // 컴포넌트 언마운트 시 정리
 onUnmounted(() => {
   stopStreaming()
-  stopLocationTracking()
+  // 통합 SSE 중지
+  appStore.stopUnifiedSSE()
   if (countdownIntervalId) {
     clearInterval(countdownIntervalId)
     countdownIntervalId = null

@@ -25,6 +25,12 @@ export const useAppStore = defineStore('app', () => {
   
   // 위치 전용 SSE 관련
   let locationEventSource = null
+  
+  // 통합 SSE 관련 (위치 + 스트리밍)
+  let unifiedEventSource = null
+  let isUnifiedSSEConnected = ref(false)
+  let streamingImageData = ref(null)
+  let lastStreamingUpdate = ref(null)
 
   // 네비게이션 함수들
   const goToWelcome = () => {
@@ -243,24 +249,112 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
+  // 통합 SSE 시작 (위치 + 스트리밍)
+  const startUnifiedSSE = (robotId) => {
+    if (unifiedEventSource) {
+      console.log('📍 통합 SSE가 이미 연결되어 있음')
+      return
+    }
+    
+    if (!robotId) {
+      console.error('❌ robotId가 없어서 통합 SSE 시작 불가')
+      return
+    }
+    
+    try {
+      console.log('🚀 통합 SSE 연결 시작 (위치 + 스트리밍)')
+      const sseUrl = getApiUrl(`${API_ENDPOINTS.STREAMING}/${robotId}`)
+      console.log('🔗 SSE URL:', sseUrl)
+      unifiedEventSource = new EventSource(sseUrl)
+      
+      // 연결 성공
+      unifiedEventSource.onopen = () => {
+        console.log('✅ 통합 SSE 연결 성공')
+        isUnifiedSSEConnected.value = true
+      }
+      
+      // 위치 정보 수신
+      unifiedEventSource.addEventListener('robotLocation', (event) => {
+        try {
+          const data = JSON.parse(event.data)
+          console.log('📍 통합 SSE에서 위치 정보 수신:', data)
+          
+          if (data.latitude && data.longitude) {
+            robotPosition.value = {
+              latitude: data.latitude,
+              longitude: data.longitude
+            }
+            console.log('✅ 로봇 위치 업데이트됨:', robotPosition.value)
+          }
+        } catch (err) {
+          console.error('❌ 위치 정보 파싱 실패:', err)
+        }
+      })
+      
+      // 스트리밍 이미지 수신
+      unifiedEventSource.addEventListener('robotStreamingImage', (event) => {
+        try {
+          console.log('🖼️ 통합 SSE에서 스트리밍 이미지 수신')
+          
+          // Base64 이미지 데이터 처리
+          if (event.data.startsWith('image/jpg;base64,') || event.data.startsWith('image/jpeg;base64,')) {
+            const base64Data = event.data.replace(/^image\/[^;]+;base64,/, '')
+            streamingImageData.value = `data:image/jpeg;base64,${base64Data}`
+            lastStreamingUpdate.value = new Date()
+            console.log('✅ 스트리밍 이미지 업데이트됨')
+          } else if (event.data.startsWith('/9j/') || event.data.length > 1000) {
+            streamingImageData.value = `data:image/jpeg;base64,${event.data}`
+            lastStreamingUpdate.value = new Date()
+            console.log('✅ 스트리밍 이미지 업데이트됨 (직접 Base64)')
+          }
+        } catch (err) {
+          console.error('❌ 스트리밍 이미지 처리 실패:', err)
+        }
+      })
+      
+      // 에러 처리
+      unifiedEventSource.onerror = (error) => {
+        console.error('❌ 통합 SSE 연결 에러:', error)
+        isUnifiedSSEConnected.value = false
+        unifiedEventSource = null
+      }
+      
+    } catch (err) {
+      console.error('❌ 통합 SSE 시작 실패:', err)
+      isUnifiedSSEConnected.value = false
+    }
+  }
+  
+  // 통합 SSE 중지
+  const stopUnifiedSSE = () => {
+    if (unifiedEventSource) {
+      console.log('🔌 통합 SSE 연결 종료')
+      unifiedEventSource.close()
+      unifiedEventSource = null
+      isUnifiedSSEConnected.value = false
+      streamingImageData.value = null
+    }
+  }
+
   return {
-    // 상태 변수들
+    // 상태
     capturedImage,
     deliveryLocation,
-    deliveryAddress,
     orderCode,
     robotId,
     orderId,
     sectionNum,
     robotPosition,
+    locationEventSource,
+    
+    // 통합 SSE 상태
+    isUnifiedSSEConnected,
+    streamingImageData,
+    lastStreamingUpdate,
     
     // 함수들
-    initializeStore,
     parseUrlParameters,
-    startLocationSSE,
-    stopLocationSSE,
-    
-    // 네비게이션 함수들
+    initializeStore,
     goToWelcome,
     goToHowToUse,
     goToTermsAgreement,
@@ -271,14 +365,18 @@ export const useAppStore = defineStore('app', () => {
     goToFoodCompartment,
     goToSurvey,
     
-    // 모달 관련 함수들
+    // 모달 관련
     openFaceRecognitionModal,
     closeFaceRecognitionModal,
     openFoodCompartment,
     closeFoodCompartment,
     openSurveyScreen,
     closeSurveyScreen,
-    openChatbot,
-    closeChatbot
+    
+    // SSE 관련
+    startLocationSSE,
+    stopLocationSSE,
+    startUnifiedSSE,
+    stopUnifiedSSE
   }
 })
