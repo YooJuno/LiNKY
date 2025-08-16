@@ -17,9 +17,16 @@ public class StreamingService {
     //private final Map<Integer, ConcurrentLinkedQueue<SseEmitter>> locationEmitters = new ConcurrentHashMap<>();
 
     public SseEmitter addRobotEmitter(int robotId) {
-        SseEmitter emitter = new SseEmitter(0L);
+        SseEmitter emitter = new SseEmitter(180*1000L);
         robotEmitters.computeIfAbsent(robotId, k -> new ConcurrentLinkedQueue<>()).add(emitter);
         setupEmitter(emitter, robotId, robotEmitters);
+
+        try {
+            emitter.send(SseEmitter.event().name("connect").data("connected"));
+        } catch (Exception e) {
+            log.warn("Emitter init send failed for robotId {}: {}", robotId, e.getMessage());
+        }
+
         return emitter;
     }
 
@@ -51,7 +58,7 @@ public class StreamingService {
             try {
                 emitter.send(SseEmitter.event().name("robotStreamingImage").data(image));
                 return false;
-            } catch (IOException e) {
+            } catch (Exception e) {
                 log.warn("Emitter send failed for robotId {}: {}", robotId, e.getMessage());
                 return true;
             }
@@ -60,7 +67,6 @@ public class StreamingService {
 
     public void broadcastLocation(int robotId, double latitude, double longitude) {
         ConcurrentLinkedQueue<SseEmitter> queue = robotEmitters.get(robotId);
-        log.info("Emitter sending location data for robotId {}: {}", queue);
 
         if (queue == null) return;
 
@@ -76,7 +82,7 @@ public class StreamingService {
                 emitter.send(SseEmitter.event().name("robotLocation").data(data));
                 log.info("Emitter send for robotId {}: {}", robotId, emitter);
                 return false;
-            } catch (IOException e) {
+            } catch (Exception e) {
                 log.warn("Emitter send failed for robotId {}: {}", robotId, e.getMessage());
                 return true;
             }
