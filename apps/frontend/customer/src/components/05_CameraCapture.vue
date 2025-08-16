@@ -92,7 +92,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { useAppState } from '../composables/useAppState'
+import { useAppStore } from '../stores/appStore'
 import { api, uploadFile } from '../config/api'
 
 const videoElement = ref(null)
@@ -101,15 +101,15 @@ const cameraError = ref(false)
 const cameraStatus = ref('카메라 로딩 중...')
 const isCapturing = ref(false)
 const isFrontCamera = ref(true) // true: 전면 카메라, false: 후면 카메라
-const { goToLocationSetting } = useAppState()
+const { goToLocationSetting, parseUrlParameters } = useAppStore()
 
 const showFaceRecognitionModal = ref(false)
 const isLoading = ref(true)
 const capturedImage = ref('')
 let stream = null
 
-// useAppState에서 URL 파라미터 값 가져오기
-const { orderCode, robotId, orderId, sectionNum } = useAppState()
+// useAppStore에서 URL 파라미터 값 가져오기
+const { orderCode, robotId, orderId, sectionNum } = useAppStore()
 
 // URL 파라미터 파싱 함수 (백업용)
 const getUrlParameters = () => {
@@ -122,8 +122,8 @@ const getUrlParameters = () => {
   }
 }
 
-// useAppState에서 저장된 값 사용
-console.log('useAppState에서 가져온 값:', { orderCode: orderCode.value, robotId: robotId.value, orderId: orderId.value, sectionNum: sectionNum.value })
+// useAppStore에서 저장된 값 사용
+console.log('useAppStore에서 가져온 값:', { orderCode: orderCode.value, robotId: robotId.value, orderId: orderId.value, sectionNum: sectionNum.value })
 
 const startCamera = async () => {
   console.log('카메라 시작...')
@@ -250,13 +250,13 @@ const closeFaceRecognitionModal = () => {
 }
 
 const handleNext = () => {
-  // 모달에 표시된 이미지를 useAppState에 저장
+  // 모달에 표시된 이미지를 useAppStore에 저장
   if (capturedImage.value) {
     console.log('카메라 캡처에서 이미지 저장:', capturedImage.value ? '있음' : '없음')
-    // useAppState에 이미지 저장
-    const { capturedImage: globalCapturedImage } = useAppState()
+    // useAppStore에 이미지 저장
+    const { capturedImage: globalCapturedImage } = useAppStore()
     globalCapturedImage.value = capturedImage.value
-    console.log('useAppState에 카메라 이미지 저장 완료')
+    console.log('useAppStore에 카메라 이미지 저장 완료')
   } else {
     console.warn('카메라 이미지가 없습니다!')
   }
@@ -270,12 +270,12 @@ const sendImageToBackend = async (base64Image) => {
   try {
     console.log('백엔드로 이미지 전송 중...')
     
-    // useAppState에서 저장된 값 사용
+    // useAppStore에서 저장된 값 사용
     const currentOrderCode = orderCode.value
     const currentRobotId = robotId.value
     const currentSectionNum = sectionNum.value
     
-    console.log('useAppState에서 가져온 값:', { 
+    console.log('useAppStore에서 가져온 값:', { 
       orderCode: currentOrderCode, 
       robotId: currentRobotId, 
       sectionNum: currentSectionNum 
@@ -283,7 +283,7 @@ const sendImageToBackend = async (base64Image) => {
     
     // 필수 파라미터 검증
     if (!currentOrderCode) {
-      console.error('주문코드(code)가 useAppState에 없습니다')
+      console.error('주문코드(code)가 useAppStore에 없습니다')
       console.error('전체 URL:', window.location.href)
       console.error('검색 파라미터:', window.location.search)
       return
@@ -320,15 +320,29 @@ const sendImageToBackend = async (base64Image) => {
 
 
 onMounted(() => {
-  // URL 파라미터 확인
-  console.log('CameraCapture onMounted - 현재 URL:', window.location.href)
-  console.log('CameraCapture onMounted - 검색 파라미터:', window.location.search)
-  console.log('CameraCapture onMounted - useAppState 값:', { 
+  console.log('🚀 CameraCapture onMounted 시작')
+  console.log('🔍 현재 URL:', window.location.href)
+  console.log('🔍 검색 파라미터:', window.location.search)
+  
+  // URL 파라미터 파싱 및 상태 초기화
+  const parsedInfo = parseUrlParameters()
+  console.log('✅ 파싱된 정보:', parsedInfo)
+  
+  // 파싱 후 상태 확인
+  console.log('🎯 파싱 후 useAppStore 값:', { 
     orderCode: orderCode.value, 
     robotId: robotId.value, 
     orderId: orderId.value, 
     sectionNum: sectionNum.value 
   })
+  
+  // URL 파라미터와 스토어 상태 비교
+  const urlParams = new URLSearchParams(window.location.search)
+  console.log('🔍 URL 파라미터 vs 스토어 상태 비교:')
+  console.log('  code:', urlParams.get('code'), 'vs', orderCode.value)
+  console.log('  robotId:', urlParams.get('robotId'), 'vs', robotId.value)
+  console.log('  orderId:', urlParams.get('orderId'), 'vs', orderId.value)
+  console.log('  sectionNum:', urlParams.get('sectionNum'), 'vs', sectionNum.value)
   
   startCamera()
 })

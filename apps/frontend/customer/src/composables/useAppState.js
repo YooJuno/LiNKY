@@ -60,72 +60,29 @@ export const parseUrlParameters = () => {
 export const useAppState = () => {
   const router = useRouter()
 
-  // URL 파라미터 파싱
-  parseUrlParameters()
-
   const goToWelcome = () => {
-    // URL 파라미터 유지하면서 이동
-    const params = []
-    if (orderCode.value) params.push(`code=${orderCode.value}`)
-    if (robotId.value) params.push(`robotId=${robotId.value}`)
-    if (orderId.value) params.push(`orderId=${orderId.value}`)
-    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
-    
-    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
-    router.push(`/customer/welcome${queryString}`)
-    console.log('화면 전환: welcome', queryString)
+    router.push('/customer/welcome')
+    console.log('화면 전환: welcome')
   }
 
   const goToHowToUse = () => {
-    // URL 파라미터 유지하면서 이동
-    const params = []
-    if (orderCode.value) params.push(`code=${orderCode.value}`)
-    if (robotId.value) params.push(`robotId=${robotId.value}`)
-    if (orderId.value) params.push(`orderId=${orderId.value}`)
-    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
-    
-    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
-    router.push(`/customer/how-to-use${queryString}`)
-    console.log('화면 전환: how-to-use', queryString)
+    router.push('/customer/how-to-use')
+    console.log('화면 전환: how-to-use')
   }
 
   const goToTermsAgreement = () => {
-    // URL 파라미터 유지하면서 이동
-    const params = []
-    if (orderCode.value) params.push(`code=${orderCode.value}`)
-    if (robotId.value) params.push(`robotId=${robotId.value}`)
-    if (orderId.value) params.push(`orderId=${orderId.value}`)
-    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
-    
-    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
-    router.push(`/customer/terms-agreement${queryString}`)
-    console.log('화면 전환: terms-agreement', queryString)
+    router.push('/customer/terms-agreement')
+    console.log('화면 전환: terms-agreement')
   }
 
   const goToPhotoSelection = () => {
-    // URL 파라미터 유지하면서 이동
-    const params = []
-    if (orderCode.value) params.push(`code=${orderCode.value}`)
-    if (robotId.value) params.push(`robotId=${robotId.value}`)
-    if (orderId.value) params.push(`orderId=${orderId.value}`)
-    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
-    
-    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
-    router.push(`/customer/photo-selection${queryString}`)
-    console.log('화면 전환: photo-selection', queryString)
+    router.push('/customer/photo-selection')
+    console.log('화면 전환: photo-selection')
   }
 
   const goToCameraCapture = () => {
-    // URL 파라미터 유지하면서 이동
-    const params = []
-    if (orderCode.value) params.push(`code=${orderCode.value}`)
-    if (robotId.value) params.push(`robotId=${robotId.value}`)
-    if (orderId.value) params.push(`orderId=${orderId.value}`)
-    if (sectionNum.value) params.push(`sectionNum=${sectionNum.value}`)
-    
-    const queryString = params.length > 0 ? `?${params.join('&')}` : ''
-    router.push(`/customer/camera-capture${queryString}`)
-    console.log('화면 전환: camera-capture', queryString)
+    router.push('/customer/camera-capture')
+    console.log('화면 전환: camera-capture')
   }
 
   const goToLocationSetting = () => {
@@ -190,7 +147,7 @@ export const useAppState = () => {
     console.log('챗봇 닫기')
   }
 
-  // 통합 SSE 시작 함수 (위치 + 스트리밍)
+  // 위치 전용 SSE 시작 함수
   const startLocationSSE = (robotId) => {
     if (!robotId || locationEventSource.value) {
       console.log('📍 useAppState: SSE 시작 조건 불충족 또는 이미 연결됨')
@@ -198,33 +155,12 @@ export const useAppState = () => {
     }
 
     try {
-      // 환경에 따라 SSE URL 설정
-      let sseUrl
-      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-        // 로컬 환경: Vite 프록시를 통해 연결
-        sseUrl = `/api/v1/streaming/subscribe/${robotId}`
-        console.log('🏠 로컬 환경 감지, Vite 프록시로 SSE 연결:', sseUrl)
-      } else {
-        // 배포 환경: nginx 프록시를 통해 연결
-        sseUrl = `/api/v1/streaming/subscribe/${robotId}`
-        console.log('🌐 배포 환경 감지, nginx 프록시로 SSE 연결:', sseUrl)
-      }
+      const url = getApiUrl(`${API_ENDPOINTS.STREAMING}/${robotId}`)
+      console.log('📍 useAppState: 위치 SSE 연결 시작:', url)
       
-      console.log('📍 useAppState: 통합 SSE 연결 시작 (위치 + 스트리밍):', sseUrl)
-      
-      const es = new EventSource(sseUrl)
+      const es = new EventSource(url)
       locationEventSource.value = es
 
-      // 연결 상태 모니터링
-      let connectionTimeout = setTimeout(() => {
-        if (es.readyState === 0) {
-          console.error('⏰ SSE 연결 타임아웃 (10초)')
-          es.close()
-          locationEventSource.value = null
-        }
-      }, 10000)
-
-      // 1. robotLocation 이벤트 수신 (로봇 위치)
       es.addEventListener('robotLocation', (event) => {
         try {
           console.log('🎯 robotLocation 이벤트 수신됨! (useAppState에서)')
@@ -238,62 +174,18 @@ export const useAppState = () => {
         }
       })
 
-      // 2. robotStreamingImage 이벤트 수신 (스트리밍 영상)
-      es.addEventListener('robotStreamingImage', (event) => {
-        try {
-          console.log('🖼️ robotStreamingImage 이벤트 수신됨! (useAppState에서)')
-          console.log('🖼️ 이벤트 데이터 길이:', event.data.length)
-          
-          // 스트리밍 이미지 데이터를 전역 상태로 저장
-          // 다른 컴포넌트에서 사용할 수 있도록
-          if (window.globalStreamingImage) {
-            window.globalStreamingImage = event.data
-          }
-          
-          // 커스텀 이벤트로 스트리밍 이미지 전파
-          window.dispatchEvent(new CustomEvent('streamingImageReceived', {
-            detail: { imageData: event.data }
-          }))
-          
-        } catch (error) {
-          console.error('❌ 스트리밍 이미지 처리 실패:', error)
-        }
-      })
-
-      // 3. connect 이벤트 수신 (연결 확인)
-      es.addEventListener('connect', (event) => {
-        console.log('🔗 SSE connect 이벤트 수신됨:', event.data)
-      })
-
       es.onopen = () => {
-        clearTimeout(connectionTimeout)
-        console.log('🎉 통합 SSE 연결 성공! (위치 + 스트리밍)')
-        console.log('🎉 readyState:', es.readyState)
-        console.log('🎉 URL:', es.url)
+        console.log('🎉 위치 SSE 연결 성공! (useAppState에서)')
       }
 
       es.onerror = (error) => {
-        clearTimeout(connectionTimeout)
-        console.error('💥 통합 SSE 연결 에러:', error)
-        console.error('💥 readyState:', es.readyState)
-        console.error('💥 URL:', es.url)
-        
-        // 연결 실패 시 재시도 로직
-        if (es.readyState === 2) { // CLOSED
-          console.log('🔄 SSE 연결이 닫힘, 재연결 시도...')
-          setTimeout(() => {
-            if (robotId) {
-              console.log('🔄 3초 후 SSE 재연결 시도...')
-              locationEventSource.value = null
-              startLocationSSE(robotId)
-            }
-          }, 3000)
-        }
+        console.error('💥 위치 SSE 연결 에러:', error)
+        // 필요 시 재시도 로직 고려
       }
       
-      console.log('✅ useAppState: 통합 SSE 연결 설정 완료 (위치 + 스트리밍)')
+      console.log('✅ useAppState: 위치 SSE 연결 설정 완료')
     } catch (error) {
-      console.error('❌ useAppState: 통합 SSE 시작 실패:', error)
+      console.error('❌ useAppState: 위치 SSE 시작 실패:', error)
     }
   }
 
@@ -316,7 +208,6 @@ export const useAppState = () => {
     sectionNum,
     robotPosition,
     locationEventSource,
-    parseUrlParameters,
     startLocationSSE,
     stopLocationSSE,
     goToWelcome,

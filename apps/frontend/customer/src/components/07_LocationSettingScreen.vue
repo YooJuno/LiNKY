@@ -27,32 +27,31 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
-import { useAppState, parseUrlParameters } from '../composables/useAppState'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { useAppStore } from '../stores/appStore'
 import { api, setOrderLocation } from '../config/api'
 
-const { goToDeliveryTracking, deliveryLocation, deliveryAddress, capturedImage } = useAppState()
+const { 
+  goToDeliveryTracking, 
+  orderCode, 
+  robotId, 
+  orderId, 
+  sectionNum, 
+  capturedImage, 
+  deliveryLocation, 
+  deliveryAddress, 
+  robotPosition, 
+  locationEventSource, 
+  startLocationSSE,
+  parseUrlParameters
+} = useAppStore()
 
-// useAppState에서 URL 파라미터 값 가져오기
-const { orderCode, robotId, orderId, sectionNum } = useAppState()
-
-// URL 파라미터 파싱 함수 (백업용)
-const getUrlParameters = () => {
-  const searchParams = new URLSearchParams(window.location.search)
-  return {
-    orderId: searchParams.get('orderId') || '',
-    robotId: searchParams.get('robotId') || '',
-    code: searchParams.get('code') || '',
-    sectionNum: searchParams.get('sectionNum') || ''
-  }
-}
-
-// useAppState에서 저장된 값 사용
-console.log('LocationSetting useAppState 값:', { 
-  orderCode: orderCode.value, 
-  robotId: robotId.value, 
-  orderId: orderId.value, 
-  sectionNum: sectionNum.value 
+// useAppStore에서 저장된 값 사용
+console.log('LocationSetting useAppStore 값:', {
+  orderCode: orderCode.value,
+  robotId: robotId.value,
+  orderId: orderId.value,
+  sectionNum: sectionNum.value
 })
 
 const currentLocation = ref(null)
@@ -62,54 +61,153 @@ const marker = ref(null)
 const customOverlay = ref(null)
 const capturedFaceImage = ref('') // 촬영된 얼굴 이미지
 
-// SSE 관련 변수들 제거 - 08_DeliveryTrackingScreen에서 처리
+// SSE 연결 관련
+const robotMarker = ref(null) // 로봇 마커
 
 // URL에서 파라미터 가져오기
 const getOrderId = () => {
   // orderId가 없으면 에러
   if (!orderId.value) {
-    console.error('orderId가 useAppState에 없습니다')
-    throw new Error('orderId가 useAppState에 없습니다')
+    console.error('orderId가 useAppStore에 없습니다')
+    throw new Error('orderId가 useAppStore에 없습니다')
   }
   
   return orderId.value
 }
 
-// SSE 관련 함수들 제거 - 08_DeliveryTrackingScreen에서 처리
+// 로봇 위치 정보 SSE 연결 시작
+const startRobotLocationTracking = () => {
+  console.log('🚀 startRobotLocationTracking 함수 시작')
+  console.log('🔍 robotId.value 확인:', robotId.value)
+  
+  if (!robotId.value || robotId.value === '') {
+    console.warn('❌ robotId가 없어서 로봇 위치 추적을 시작할 수 없습니다.')
+    console.warn('❌ robotId.value:', robotId.value)
+    return
+  }
+  
+  try {
+    console.log('🚀 로봇 위치 추적 SSE 연결 시작...')
+    console.log('📍 robotId:', robotId.value)
+    
+    // useAppStore의 startLocationSSE 사용
+    startLocationSSE(robotId.value)
+    
+    console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료')
+    
+  } catch (err) {
+    console.error('📍 로봇 위치 추적 시작 실패:', err.message)
+  }
+}
+
+// 지도에 로봇 마커 업데이트
+const updateRobotMarkerOnMap = () => {
+  if (!map.value || !robotPosition.value.latitude || !robotPosition.value.longitude) {
+    return
+  }
+  
+  try {
+    const newPosition = new window.kakao.maps.LatLng(
+      robotPosition.value.latitude, 
+      robotPosition.value.longitude
+    )
+    
+    // 기존 로봇 마커가 있으면 제거
+    if (robotMarker.value) {
+      robotMarker.value.setMap(null)
+    }
+    
+    // 새 로봇 마커 생성
+    robotMarker.value = new window.kakao.maps.Marker({
+      position: newPosition,
+      map: map.value,
+      title: 'LiNKY 로봇',
+      image: new window.kakao.maps.MarkerImage(
+        'https://via.placeholder.com/40x40/7C3AED/FFFFFF?text=🤖',
+        new window.kakao.maps.Size(40, 40)
+      )
+    })
+    
+    console.log('✅ 로봇 마커 업데이트 완료:', robotPosition.value)
+    
+  } catch (error) {
+    console.error('❌ 로봇 마커 업데이트 실패:', error)
+  }
+}
+
+// SSE 연결 중지
+const stopRobotLocationTracking = () => {
+  if (locationEventSource.value) {
+    locationEventSource.value.close()
+    locationEventSource.value = null
+  }
+  
+  if (robotMarker.value) {
+    robotMarker.value.setMap(null)
+    robotMarker.value = null
+  }
+  
+  console.log('📍 로봇 위치 추적 중지됨')
+}
 
 const confirmLocation = async () => {
   console.log('위치 설정 완료')
   console.log('현재 위치:', currentLocation.value)
   console.log('현재 주소:', currentAddress.value) 
   
-  // useAppState에 위치 정보 저장
+  // useAppStore에 위치 정보 저장
   deliveryLocation.value = currentLocation.value
   deliveryAddress.value = currentAddress.value
   
-  console.log('useAppState에 저장된 위치:', deliveryLocation.value)
-  console.log('useAppState에 저장된 주소:', deliveryAddress.value)
+  console.log('useAppStore에 저장된 위치:', deliveryLocation.value)
+  console.log('useAppStore에 저장된 주소:', deliveryAddress.value)
   
-  // 위치 동의 버튼 버튼 클릭 시 백엔드로 위치 전송
-  console.log('🚀 위치 동의 버튼 클릭, 백엔드로 위치 전송')
+  // 위치 동의 버튼 클릭 시 로봇 위치 추적 SSE 시작
+  console.log('🚀 위치 동의 버튼 클릭, 로봇 위치 추적 SSE 시작')
+  console.log('🔍 startRobotLocationTracking 호출 전 locationEventSource:', locationEventSource.value)
   console.log('🔍 robotId.value 확인:', robotId.value)
   console.log('🔍 robotId.value 타입:', typeof robotId.value)
   
-  // 백엔드로 위치 정보 전송
+  startRobotLocationTracking()
+  
+  console.log('🔍 startRobotLocationTracking 호출 후 locationEventSource:', locationEventSource.value)
+  console.log('🔍 useAppStore robotPosition:', robotPosition.value)
+  
+  // SSE 연결 상태 확인
+  if (locationEventSource.value) {
+    console.log('✅ SSE 연결 성공! readyState:', locationEventSource.value.readyState)
+  } else {
+    console.error('❌ SSE 연결 실패! locationEventSource가 null입니다.')
+  }
+  
+  // 즉시 다음 화면으로 이동 (백엔드 전송 기다리지 않음)
+  console.log('즉시 배송진행 화면으로 이동')
+  goToDeliveryTracking()
+  
+  // 백그라운드로 위치 정보 전송 (백그라운드에서)
+  const currentOrderId = getOrderId() // useAppStore에서 가져온 주문번호
+  const currentRobotId = robotId.value // useAppStore에서 가져온 로봇 ID
+  
+  // 필수 파라미터 검증
+  if (!currentRobotId) {
+    console.error('로봇 ID가 useAppStore에 없습니다')
+    return
+  }
+  
+  console.log('백그라운드에서 주문번호:', currentOrderId)
+  console.log('백그라운드에서 로봇 ID:', currentRobotId)
+  
   try {
-    const result = await setOrderLocation(orderId.value, {
-      orderId: parseInt(orderId.value), 
-      robotId: parseInt(robotId.value),
+    const result = await setOrderLocation(currentOrderId, {
+      orderId: parseInt(currentOrderId), 
+      robotId: parseInt(currentRobotId), // 실제 로봇 ID 사용
       customerLatitude: currentLocation.value.latitude,
       customerLongitude: currentLocation.value.longitude
     })
-    console.log('백엔드 위치 정보 전송 성공:', result.data)
+    console.log('백그라운드 위치 정보 전송 성공:', result.data)
   } catch (error) {
-    console.error('백엔드 위치 정보 전송 실패:', error)
+    console.error('백그라운드 위치 정보 전송 오류:', error)
   }
-  
-  // 즉시 다음 화면으로 이동 (SSE 연결 기다리지 않음)
-  console.log('즉시 배송진행 화면으로 이동')
-  goToDeliveryTracking()
 }
 
 const getCurrentLocation = () => {
@@ -255,7 +353,7 @@ watch(() => capturedImage.value, (newImage) => {
 }, { immediate: true })
 
 onMounted(async () => {
-  // URL 파라미터 파싱 및 useAppState에 저장
+  // URL 파라미터 파싱 및 useAppStore에 저장
   console.log('LocationSetting onMounted - URL 파라미터 파싱 시작')
   const parsedParams = parseUrlParameters()
   console.log('LocationSetting onMounted - 파싱된 파라미터:', parsedParams)
@@ -263,7 +361,7 @@ onMounted(async () => {
   // URL 파라미터 확인
   console.log('LocationSetting onMounted - 현재 URL:', window.location.href)
   console.log('LocationSetting onMounted - 검색 파라미터:', window.location.search)
-  console.log('LocationSetting onMounted - useAppState 값:', { 
+  console.log('LocationSetting onMounted - useAppStore 값:', { 
     orderCode: orderCode.value, 
     robotId: robotId.value, 
     orderId: orderId.value, 
@@ -272,7 +370,7 @@ onMounted(async () => {
   
   // 얼굴 이미지 초기화
   console.log('LocationSettingScreen 마운트됨')
-  console.log('useAppState capturedImage:', capturedImage.value ? '있음' : '없음')
+  console.log('useAppStore capturedImage:', capturedImage.value ? '있음' : '없음')
   
   if (capturedImage.value) {
     capturedFaceImage.value = capturedImage.value
@@ -524,7 +622,8 @@ onMounted(async () => {
 
 // 컴포넌트 언마운트 시 정리
 onUnmounted(() => {
-  console.log('📍 LocationSettingScreen 언마운트')
+  // 08에서 계속 위치를 받아야 하므로 여기서는 SSE를 끊지 않는다.
+  console.log('📍 LocationSettingScreen 언마운트, SSE 연결 유지 (08에서 계속 사용)')
   
   // 이벤트 리스너 제거 (익명 함수는 제거할 수 없으므로 주석 처리)
   // window.removeEventListener('kakao-maps-loaded', initMap)
