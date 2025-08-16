@@ -98,11 +98,9 @@ import { useAppStore } from '../stores/appStore'
 import { useWebSocket } from '../composables/useWebSocket'
 import { useAiChat } from '../composables/useAiChat'
 
-// 이벤트 정의
-const emit = defineEmits(['close'])
-
 const appStore = useAppStore()
-const { connected, messages, sendMessage: sendWebSocketMessage, setOrderCode, disconnect } = useWebSocket()
+const { closeChatbot, goToWelcome, robotId, sectionNum, orderCode } = appStore
+const { connected, messages, sendMessage: sendWebSocketMessage, setOrderCode } = useWebSocket()
 const { sendMessage: sendAiMessage, isLoading, error } = useAiChat()
 
 const userInput = ref('')
@@ -110,14 +108,14 @@ const chatArea = ref(null)
 
 // 스마트 답변을 위한 키워드 매핑
 const smartResponses = {
-  '로봇': () => appStore.robotId ? `${appStore.robotId}번 로봇이 배달하고 있습니다.` : '로봇 정보를 확인할 수 없습니다.',
-  '음식함': () => appStore.sectionNum ? `${appStore.sectionNum}번 음식함에 음식이 담겨있습니다.` : '음식함 번호를 확인할 수 없습니다.',
-  '주문번호': () => appStore.orderCode ? `주문번호는 ${appStore.orderCode}입니다.` : '주문번호를 확인할 수 없습니다.',
+  '로봇': () => robotId.value ? `${robotId.value}번 로봇이 배달하고 있습니다.` : '로봇 정보를 확인할 수 없습니다.',
+  '음식함': () => sectionNum.value ? `${sectionNum.value}번 음식함에 음식이 담겨있습니다.` : '음식함 번호를 확인할 수 없습니다.',
+  '주문번호': () => orderCode.value ? `주문번호는 ${orderCode.value}입니다.` : '주문번호를 확인할 수 없습니다.',
   '배달': () => {
     let response = '현재 배달 진행 상황입니다.\n'
-    if (appStore.robotId) response += `• ${appStore.robotId}번 로봇이 배달 중\n`
-    if (appStore.sectionNum) response += `• ${appStore.sectionNum}번 음식함으로 이동 중\n`
-    if (appStore.orderCode) response += `• 주문번호: ${appStore.orderCode}`
+    if (robotId.value) response += `• ${robotId.value}번 로봇이 배달 중\n`
+    if (sectionNum.value) response += `• ${sectionNum.value}번 음식함으로 이동 중\n`
+    if (orderCode.value) response += `• 주문번호: ${orderCode.value}`
     return response
   }
 }
@@ -179,28 +177,9 @@ const selectOption = async (option) => {
      try {
        const aiResponse = await sendAiMessage(`${option}에 대한 상담을 받고 싶습니다.`)
        console.log('AI 응답 받음:', aiResponse)
-       
-       // AI 응답을 즉시 화면에 표시 (useAiChat에서 이미 data 필드 추출됨)
-       const botMessage = {
-         sender: 'bot',
-         content: aiResponse,
-         timestamp: getCurrentTime()
-       }
-       messages.value.push(botMessage)
-       
-       // WebSocket도 전송 (선택사항)
        sendWebSocketMessage('bot', aiResponse)
      } catch (err) {
        console.error('AI 응답 실패:', err)
-       
-       // 에러 메시지도 화면에 표시
-       const errorMessage = {
-         sender: 'bot',
-         content: `${option} 상담을 진행하겠습니다. 하단 질문에 내용을 입력해주시길 바랍니다.`,
-         timestamp: getCurrentTime()
-       }
-       messages.value.push(errorMessage)
-       
        sendWebSocketMessage('bot', `${option} 상담을 진행하겠습니다. 하단 질문에 내용을 입력해주시길 바랍니다.`)
      }
    }
@@ -238,28 +217,9 @@ const selectOption = async (option) => {
     try {
       const aiResponse = await sendAiMessage(userQuestion)
       console.log('AI 응답 받음:', aiResponse)
-      
-      // AI 응답을 즉시 화면에 표시 (useAiChat에서 이미 data 필드 추출됨)
-      const botMessage = {
-        sender: 'bot',
-        content: aiResponse,
-        timestamp: getCurrentTime()
-      }
-      messages.value.push(botMessage)
-      
-      // WebSocket도 전송 (선택사항)
       sendWebSocketMessage('bot', aiResponse)
     } catch (err) {
       console.error('AI 응답 실패:', err)
-      
-      // 에러 메시지도 화면에 표시
-      const errorMessage = {
-        sender: 'bot',
-        content: '죄송합니다. AI 서비스에 일시적인 문제가 발생했습니다.',
-        timestamp: getCurrentTime()
-      }
-      messages.value.push(errorMessage)
-      
       sendWebSocketMessage('bot', '죄송합니다. AI 서비스에 일시적인 문제가 발생했습니다.')
     }
   }
@@ -278,18 +238,11 @@ const scrollToBottom = () => {
 }
 
 const closeChat = () => {
-  console.log('🚀 챗봇 닫기 시작')
+  closeChatbot()
   
-  // WebSocket 연결 종료
-  console.log('🔌 WebSocket 연결 종료 시작')
-  disconnect()
-  console.log('✅ WebSocket 연결 종료 완료')
-  
-  // 부모 컴포넌트(WelcomeScreen)에 close 이벤트 발생
-  console.log('📍 부모 컴포넌트에 close 이벤트 발생')
-  emit('close')
-  
-  console.log('✅ 챗봇 닫기 완료')
+  // 강제로 welcome 화면으로 이동
+  console.log('welcome 화면으로 강제 이동 시작')
+  window.location.href = '/customer/welcome'
 }
 
 onMounted(() => {
