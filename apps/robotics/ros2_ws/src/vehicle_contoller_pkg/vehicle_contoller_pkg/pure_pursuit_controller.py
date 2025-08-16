@@ -12,7 +12,7 @@ from std_msgs.msg import Float32MultiArray, Bool
 WHEELBASE         = 0.22   # m
 LOOKAHEAD         = 1.0    # m
 STEER_LIMIT_DEG   = 30.0   # deg
-TARGET_SPEED_NORM = 0.40   # [-1, 1]
+TARGET_SPEED_NORM = 0.50   # [-1, 1]
 CTRL_HZ           = 30.0
 K_STEER           = 1.3    # 조향 이득
 
