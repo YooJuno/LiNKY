@@ -24,7 +24,7 @@ public class StreamingService {
         try {
             emitter.send(SseEmitter.event().name("connect").data("connected"));
         } catch (Exception e) {
-            log.warn("Emitter init send failed for robotId {}: {}", robotId, e.getMessage());
+            log.warn("[addRobotEmitter Method]Emitter init send failed for robotId {}: {}", robotId, e.getMessage());
         }
 
         return emitter;
@@ -59,7 +59,7 @@ public class StreamingService {
                 emitter.send(SseEmitter.event().name("robotStreamingImage").data(image));
                 return false;
             } catch (Exception e) {
-                log.warn("Emitter send failed for robotId {}: {}", robotId, e.getMessage());
+                log.warn("[broadcastImage Method]Emitter send failed for robotId {}: {}", robotId, e.getMessage());
                 return true;
             }
         });
@@ -80,10 +80,10 @@ public class StreamingService {
         queue.removeIf(emitter -> {
             try {
                 emitter.send(SseEmitter.event().name("robotLocation").data(data));
-                log.info("Emitter send for robotId {}: {}", robotId, emitter);
+                log.info("[broadcastLocation Method]Emitter send for robotId {}: {}", robotId, emitter);
                 return false;
             } catch (Exception e) {
-                log.warn("Emitter send failed for robotId {}: {}", robotId, e.getMessage());
+                log.warn("[broadcastLocation Method]Emitter send failed for robotId {}: {}", robotId, e.getMessage());
                 return true;
             }
         });
