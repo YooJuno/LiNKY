@@ -37,12 +37,11 @@ export const API_ENDPOINTS = {
   STREAMING: '/v1/streaming/subscribe',  // ✅ 백엔드 매핑에 맞춤
   FILE_UPLOAD: '/v1/files',
   ORDER_LOCATION: '/v1/orders',
-  STREAMING_TEST: '/v1/streaming/subscribe/test',
   REVIEWS: '/v1/reviews',
   // 필요한 다른 엔드포인트들 추가
 }
 
-// API 함수들
+// 스트리밍 SSE 전용 함수 추가 (다른 API와 같은 패턴)
 export const apiFunctions = {
   // AI 채팅
   sendAiMessage: (message) => {
@@ -63,27 +62,30 @@ export const apiFunctions = {
     return api.patch(`${API_ENDPOINTS.ORDER_LOCATION}/${orderId}/location`, locationData)
   },
 
-  // 스트리밍 테스트
-  testStreaming: () => {
-    return api.get(API_ENDPOINTS.STREAMING_TEST)
-  },
-
   // 리뷰 제출
   submitReview: (reviewData) => {
     return api.post(API_ENDPOINTS.REVIEWS, reviewData)
+  },
+
+  // 스트리밍 SSE URL 생성 (다른 API와 같은 패턴)
+  getStreamingUrl: (robotId) => {
+    return `/api${API_ENDPOINTS.STREAMING}/${robotId}`
   }
 }
 
 // 기존 코드와의 호환성을 위한 export
 export const apiClient = api
 export const getApiBaseUrl = () => '/api'
+
+// 함수들을 직접 export (컴포넌트 호환성)
+export const { sendAiMessage, uploadFile, setOrderLocation, submitReview, getStreamingUrl } = apiFunctions
+
+// getApiUrl 함수를 다른 API들과 일관성 있게 수정
 export const getApiUrl = (endpoint) => {
-  const fullUrl = `/api${endpoint}`  // /api 다시 추가
+  // 다른 API들과 같은 패턴으로 /api 자동 추가
+  const fullUrl = `/api${endpoint}`
   console.log('🔍 getApiUrl 호출됨:')
   console.log('🔍 endpoint:', endpoint)
   console.log('🔍 fullUrl:', fullUrl)
   return fullUrl
 }
-
-// 함수들을 직접 export (컴포넌트 호환성)
-export const { sendAiMessage, uploadFile, setOrderLocation, testStreaming, submitReview } = apiFunctions

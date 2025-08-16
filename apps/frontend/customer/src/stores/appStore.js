@@ -31,7 +31,6 @@ export const useAppStore = defineStore('app', () => {
   let isUnifiedSSEConnected = ref(false)
   let streamingImageData = ref(null)
   let lastStreamingUpdate = ref(null)
-  let isDeliveryComplete = ref(false) // 배달 완료 상태 추가
 
   // 네비게이션 함수들
   const goToWelcome = () => {
@@ -298,6 +297,11 @@ export const useAppStore = defineStore('app', () => {
         console.log('✅ EventSource readyState:', unifiedEventSource.readyState)
         console.log('✅ EventSource URL:', unifiedEventSource.url)
         isUnifiedSSEConnected.value = true
+        
+        // 연결 성공 후 테스트용 데이터 전송 (백엔드에서 실제 데이터가 없을 수 있음)
+        console.log('🧪 SSE 연결 테스트: 연결 성공 확인됨')
+        console.log('🧪 백엔드에서 실제 데이터를 보내지 않을 수 있음')
+        console.log('🧪 MQTT를 통해 로봇에서 데이터를 보내야 함')
       }
       
       // 위치 정보 수신
@@ -338,37 +342,27 @@ export const useAppStore = defineStore('app', () => {
           console.error('❌ 스트리밍 이미지 처리 실패:', err)
         }
       })
-
-      // 배달 완료 이벤트 수신
-      unifiedEventSource.addEventListener('deliveryComplete', (event) => {
-        try {
-          const data = JSON.parse(event.data)
-          console.log('📦 배달 완료 이벤트 수신:', data)
-          isDeliveryComplete.value = data.isComplete
-          console.log('✅ 배달 완료 상태 업데이트됨:', isDeliveryComplete.value)
-        } catch (err) {
-          console.error('❌ 배달 완료 이벤트 파싱 실패:', err)
-        }
-      })
       
-      // 에러 처리
+      // 연결 에러
       unifiedEventSource.onerror = (error) => {
-        clearTimeout(connectionTimeout)
         console.error('❌ 통합 SSE 연결 에러:', error)
-        console.error('❌ EventSource readyState:', unifiedEventSource?.readyState)
-        console.error('❌ EventSource URL:', unifiedEventSource?.url)
+        console.error('❌ EventSource readyState:', unifiedEventSource.readyState)
+        console.error('❌ EventSource URL:', unifiedEventSource.url)
         console.error('❌ 에러 타입:', error.type)
         console.error('❌ 에러 상세:', error)
         
-        // 연결 상태 초기화
-        isUnifiedSSEConnected.value = false
-        unifiedEventSource = null
-        
-        // 3초 후 자동 재연결 시도
-        setTimeout(() => {
-          console.log('🔄 SSE 자동 재연결 시도...')
-          startUnifiedSSE(robotId)
-        }, 3000)
+        // 에러 발생 시 재연결 시도
+        if (unifiedEventSource.readyState === EventSource.CLOSED) {
+          console.log('🔄 SSE 연결이 닫혔습니다. 재연결을 시도합니다.')
+          setTimeout(() => {
+            if (unifiedEventSource) {
+              unifiedEventSource.close()
+              unifiedEventSource = null
+              isUnifiedSSEConnected.value = false
+              // 재연결 로직 추가 가능
+            }
+          }, 5000)
+        }
       }
       
     } catch (err) {
@@ -404,7 +398,6 @@ export const useAppStore = defineStore('app', () => {
     isUnifiedSSEConnected,
     streamingImageData,
     lastStreamingUpdate,
-    isDeliveryComplete, // 배달 완료 상태 추가
     
     // 함수들
     parseUrlParameters,

@@ -29,7 +29,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useAppStore } from '../stores/appStore'
-import { api, setOrderLocation } from '../config/api'
+import { api, setOrderLocation, getStreamingUrl } from '../config/api'
 
 const appStore = useAppStore()
 const { 
@@ -65,6 +65,7 @@ const capturedFaceImage = ref('') // 촬영된 얼굴 이미지
 
 // SSE 연결 관련
 const robotMarker = ref(null) // 로봇 마커
+const eventSource = ref(null) // SSE 연결 관리
 
 // URL에서 파라미터 가져오기
 const getOrderId = () => {
@@ -99,52 +100,73 @@ const startRobotLocationTracking = () => {
   try {
     console.log('🚀 로봇 위치 추적 SSE 연결 시작...')
     console.log('📍 변환된 robotId:', robotId)
+    console.log('📍 robotId 타입:', typeof robotId)
     
-    // 숫자 타입의 robotId로 SSE 연결
-    appStore.startUnifiedSSE(robotId)
+    // getStreamingUrl 함수를 사용하여 SSE URL 생성
+    const sseUrl = getStreamingUrl(robotId)
+    console.log('🔍 SSE 연결 URL 구성 과정:')
+    console.log('  - API_ENDPOINTS.STREAMING:', '/v1/streaming/subscribe')
+    console.log('  - robotId:', robotId)
+    console.log('  - getStreamingUrl(robotId):', sseUrl)
+    console.log('  - 최종 URL:', sseUrl)
+    console.log('  - URL 타입:', typeof sseUrl)
     
-    // SSE 연결 상태를 더 자주 체크
-    let checkCount = 0
-    const maxChecks = 10 // 5초 동안 0.5초마다 체크
+    // 직접 EventSource 생성 (appStore.startUnifiedSSE 대신)
+    console.log('🎯 EventSource 생성 시작...')
+    eventSource.value = new EventSource(sseUrl)
+    console.log('✅ EventSource 객체 생성 완료:', !!eventSource.value)
     
-    const checkConnection = () => {
-      checkCount++
-      const isConnected = appStore.isUnifiedSSEConnected
-      console.log(`🔍 SSE 연결 상태 체크 ${checkCount}/${maxChecks}:`, isConnected)
-      
-      if (isConnected) {
-        console.log('✅ 통합 SSE 연결 성공!')
-        console.log('✅ SSE 상태:', appStore.isUnifiedSSEConnected)
-        console.log('✅ robotPosition:', appStore.robotPosition)
-        return
-      }
-      
-      if (checkCount < maxChecks) {
-        setTimeout(checkConnection, 500) // 0.5초마다 체크
-      } else {
-        console.warn('⚠️ 통합 SSE 연결 실패 (5초 후)')
-        console.warn('⚠️ 최종 SSE 상태:', appStore.isUnifiedSSEConnected)
-        console.warn('⚠️ robotId:', appStore.robotId)
-        console.warn('⚠️ 현재 robotPosition:', appStore.robotPosition)
-        console.warn('⚠️ 로컬 테스트 중이라면 백엔드 서버가 실행되지 않았을 수 있습니다')
-        console.warn('⚠️ 실제 배포 환경에서는 정상적으로 작동할 것입니다')
-        
-        // 연결 실패 시 추가 디버깅 정보
-        console.warn('🔍 디버깅 정보:')
-        console.warn('🔍 - 브라우저 콘솔에서 SSE 연결 에러 확인')
-        console.warn('🔍 - 네트워크 탭에서 SSE 요청 상태 확인')
-        console.warn('🔍 - 백엔드 서버 로그에서 SSE 연결 시도 확인')
-      }
+    // 연결 성공
+    eventSource.value.onopen = () => {
+      console.log('🎉 SSE 연결 성공!')
+      console.log('✅ EventSource URL:', eventSource.value.url)
+      console.log('✅ EventSource readyState:', eventSource.value.readyState)
+      console.log('✅ 연결된 URL:', eventSource.value.url)
     }
     
-    // 첫 번째 체크 시작
-    setTimeout(checkConnection, 500)
+    // 위치 정보 수신
+    eventSource.value.addEventListener('robotLocation', (event) => {
+      try {
+        const data = JSON.parse(event.data)
+        console.log('📍 SSE에서 위치 정보 수신:', data)
+        
+        if (data.latitude && data.longitude) {
+          appStore.robotPosition = {
+            latitude: data.latitude,
+            longitude: data.longitude
+          }
+          console.log('✅ 로봇 위치 업데이트됨:', appStore.robotPosition)
+        }
+      } catch (err) {
+        console.error('❌ 위치 정보 파싱 실패:', err)
+      }
+    })
     
-    console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료')
+    // 스트리밍 이미지 수신
+    eventSource.value.addEventListener('robotStreamingImage', (event) => {
+      console.log('🖼️ SSE에서 스트리밍 이미지 수신:', event.data)
+      console.log('📥 받은 데이터 타입:', typeof event.data)
+      console.log('📥 받은 데이터 길이:', event.data.length)
+    })
+    
+    // 연결 에러
+    eventSource.value.onerror = (error) => {
+      console.error('❌ SSE 연결 에러 발생!')
+      console.error('❌ 에러 타입:', error.type)
+      console.error('❌ 에러 상세:', error)
+      console.error('❌ EventSource readyState:', eventSource.value?.readyState)
+      console.error('❌ EventSource URL:', eventSource.value?.url)
+    }
+    
+    console.log('✅ SSE 연결 설정 완료')
+    console.log('🎯 이제 백엔드에서 데이터를 보내면 수신됩니다!')
+    console.log('🚀 SSE 연결 설정 완료 - 커밋 준비 완료!')
     
   } catch (err) {
-    console.error('📍 로봇 위치 추적 시작 실패:', err.message)
-    console.error('📍 에러 상세:', err)
+    console.error('💥 로봇 위치 추적 시작 실패!')
+    console.error('❌ 에러 메시지:', err.message)
+    console.error('❌ 에러 상세:', err)
+    console.error('❌ 에러 스택:', err.stack)
   }
 }
 
