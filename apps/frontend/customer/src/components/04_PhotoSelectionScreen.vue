@@ -99,8 +99,12 @@
 
       <!-- 완료 상태 -->
       <div v-else class="completion-state">
+        <!-- 디버깅 정보 -->
+        <div style="font-size: 12px; color: #666; margin-bottom: 10px;">
+          Debug: {{ appStore.capturedImage ? '이미지 있음' : '이미지 없음' }}
+        </div>
         <div class="captured-image-container">
-          <img v-if="appStore.capturedImage" :src="appStore.capturedImage" alt="촬영된 사진" class="captured-image" />
+          <img v-if="appStore.capturedImage && appStore.capturedImage !== ''" :src="appStore.capturedImage" alt="촬영된 사진" class="captured-image" />
           <div v-else class="dog-emoji">🐕</div>
         </div>
         <h2 class="completion-text">얼굴 인식이 완료되었어요!</h2>
@@ -168,6 +172,7 @@ const handleFileSelect = async (event) => {
       
       // 바로 얼굴 인식 모달 표시 (백엔드 전송 전에)
       console.log('앨범 선택 후 바로 얼굴 인식 모달 표시')
+      console.log('모달 표시 전 capturedImage 상태:', appStore.capturedImage ? '있음' : '없음')
       showFaceRecognitionModal.value = true
       isLoading.value = true
       
@@ -187,8 +192,10 @@ const handleFileSelect = async (event) => {
       })
       
       // useAppStore에 선택한 사진 저장 (즉시)
-      appStore.capturedImage.value = `data:image/jpeg;base64,${base64Image}`
+      appStore.capturedImage = `data:image/jpeg;base64,${base64Image}`
       console.log('useAppStore에 앨범 사진 저장 완료')
+      console.log('저장된 이미지 데이터 길이:', appStore.capturedImage.length)
+      console.log('저장된 이미지 데이터 시작 부분:', appStore.capturedImage.substring(0, 50))
       
     } catch (error) {
       console.error('파일 처리 오류:', error)
@@ -258,9 +265,10 @@ const handleNext = () => {
   // 모달에 표시된 이미지를 useAppStore에 저장 (이미 저장되어 있음)
   console.log('앨범 선택에서 다음 버튼 클릭')
   console.log('현재 capturedImage:', appStore.capturedImage ? '있음' : '없음')
+  console.log('capturedImage 값:', appStore.capturedImage)
   
   // 이미지가 저장되어 있는지 한 번 더 확인
-  if (appStore.capturedImage) {
+  if (appStore.capturedImage && appStore.capturedImage !== '') {
     console.log('이미지가 저장되어 있음, 위치 설정 화면으로 이동')
   } else {
     console.warn('이미지가 저장되어 있지 않음!')

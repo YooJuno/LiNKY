@@ -1043,7 +1043,6 @@ onUnmounted(() => {
   background: #000;
   height: 100vh;
   width: 100vw;
-  position: relative;
 }
 
 .streaming-container {
@@ -1051,7 +1050,7 @@ onUnmounted(() => {
   display: flex;
   justify-content: center;
   align-items: center;
-  background: linear-gradient(135deg, #1a1a1a 0%, #000 100%);
+  background: #000;
   padding: 0;
   overflow: hidden;
   position: relative;
@@ -1061,27 +1060,26 @@ onUnmounted(() => {
 
 .streaming-image-container {
   width: 100%;
-  height: calc(100vh - 200px);
+  height: calc(100vh - 400px);
   background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
   overflow: hidden;
-  padding: 20px;
-  box-sizing: border-box;
 }
 
 .streaming-image {
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  height: calc(100vh - 400px);
+  object-fit: cover;
   background: #000;
-  max-width: 100%;
-  max-height: 100%;
+  max-width: none;
+  max-height: none;
   object-position: center;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  min-width: 100%;
+  min-height: calc(100vh - 400px);
+  position: relative;
 }
 
 .loading-container {
@@ -1177,12 +1175,10 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 20px;
-  padding: 0;
-  background: transparent;
-  border-radius: 0;
-  box-shadow: none;
-  width: 100%;
-  height: 100%;
+  padding: 20px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
 }
 
 .loading-overlay,
@@ -1192,14 +1188,13 @@ onUnmounted(() => {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.85);
+  background: rgba(0, 0, 0, 0.8);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 15px;
   z-index: 10;
-  backdrop-filter: blur(10px);
 }
 
 .loading-overlay {
