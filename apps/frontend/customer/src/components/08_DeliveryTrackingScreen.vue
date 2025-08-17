@@ -150,8 +150,10 @@ const isPickupZoneSet = ref(false) // 픽업존이 설정되었는지 여부
 // 로봇 이미지 import
 import homerobotImage from '../assets/homerobot.png'
 
-// API 기본 URL (프록시 설정 활용)
-const API_BASE_URL = '' // 상대 경로 사용하여 프록시 활용
+// API 기본 URL (SSE 연결용 - 절대 URL 필요)
+// SSE는 프록시를 우회해야 하므로 절대 URL 사용
+const API_BASE_URL = 'http://218.49.207.198'
+console.log('🌐 API Base URL:', API_BASE_URL)
 
 // 남은 시간/진행바 설정 (백엔드 SSE 위치 데이터로부터 시작)
 const totalCountdownSeconds = 30
