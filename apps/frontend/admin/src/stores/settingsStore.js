@@ -10,6 +10,18 @@ export const useSettingsStore = defineStore('settings', () => {
     robotStatusAutoRefresh: true,
     robotStatusRefreshInterval: 10000,
     
+    // 채팅 (ChatCard.vue)
+    chatAutoRefresh: true,
+    chatRefreshInterval: 30000, // 30초
+    
+    // 대시보드 (DashboardDetail.vue)
+    dashboardAutoRefresh: true,
+    dashboardRefreshInterval: 60000, // 1분
+    
+    // 리뷰 (Likes.vue)
+    likesAutoRefresh: true,
+    likesRefreshInterval: 60000, // 1분
+    
     // 스트리밍 (RobotPosition.vue)
     autoStreaming: true,
     showConnectionStatus: true,
@@ -53,6 +65,45 @@ export const useSettingsStore = defineStore('settings', () => {
   const updateRobotStatusRefreshInterval = (interval) => {
     settings.robotStatusRefreshInterval = interval
     console.log('로봇 상태 새로고침 간격 업데이트:', interval)
+  }
+
+  const updateChatAutoRefresh = (enabled, interval = null) => {
+    settings.chatAutoRefresh = enabled
+    if (interval !== null) {
+      settings.chatRefreshInterval = interval
+    }
+    console.log('채팅 자동 새로고침 설정 업데이트:', { enabled, interval: settings.chatRefreshInterval })
+  }
+
+  const updateChatRefreshInterval = (interval) => {
+    settings.chatRefreshInterval = interval
+    console.log('채팅 새로고침 간격 업데이트:', interval)
+  }
+
+  const updateDashboardAutoRefresh = (enabled, interval = null) => {
+    settings.dashboardAutoRefresh = enabled
+    if (interval !== null) {
+      settings.dashboardRefreshInterval = interval
+    }
+    console.log('대시보드 자동 새로고침 설정 업데이트:', { enabled, interval: settings.dashboardRefreshInterval })
+  }
+
+  const updateDashboardRefreshInterval = (interval) => {
+    settings.dashboardRefreshInterval = interval
+    console.log('대시보드 새로고침 간격 업데이트:', interval)
+  }
+
+  const updateLikesAutoRefresh = (enabled, interval = null) => {
+    settings.likesAutoRefresh = enabled
+    if (interval !== null) {
+      settings.likesRefreshInterval = interval
+    }
+    console.log('리뷰 자동 새로고침 설정 업데이트:', { enabled, interval: settings.likesRefreshInterval })
+  }
+
+  const updateLikesRefreshInterval = (interval) => {
+    settings.likesRefreshInterval = interval
+    console.log('리뷰 새로고침 간격 업데이트:', interval)
   }
 
   const updateAutoStreaming = (enabled) => {
@@ -132,6 +183,12 @@ export const useSettingsStore = defineStore('settings', () => {
       logRefreshInterval: 10000,
       robotStatusAutoRefresh: true,
       robotStatusRefreshInterval: 10000,
+      chatAutoRefresh: true,
+      chatRefreshInterval: 30000,
+      dashboardAutoRefresh: true,
+      dashboardRefreshInterval: 60000,
+      likesAutoRefresh: true,
+      likesRefreshInterval: 60000,
       autoStreaming: true,
       showConnectionStatus: true,
       autoReconnect: true,
@@ -156,6 +213,12 @@ export const useSettingsStore = defineStore('settings', () => {
     updateLogRefreshInterval,
     updateRobotStatusAutoRefresh,
     updateRobotStatusRefreshInterval,
+    updateChatAutoRefresh,
+    updateChatRefreshInterval,
+    updateDashboardAutoRefresh,
+    updateDashboardRefreshInterval,
+    updateLikesAutoRefresh,
+    updateLikesRefreshInterval,
     updateAutoStreaming,
     updateShowConnectionStatus,
     updateAutoReconnect,
