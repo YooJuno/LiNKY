@@ -51,7 +51,7 @@
           </div>
           <div class="options-row">
             <button class="option-button" @click="selectOption('배달 상황')">배달 상황</button>
-            <button class="option-button" @click="selectOption('관리자 호출')">관리자 호출</button>
+            <button class="option-button" @click="selectOption('주의 사항')">주의 사항</button>
             <button class="option-button" @click="selectOption('기타 문의')">기타 문의</button>
           </div>
         </div>
