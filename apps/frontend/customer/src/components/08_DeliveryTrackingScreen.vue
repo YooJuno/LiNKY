@@ -150,10 +150,7 @@ const isPickupZoneSet = ref(false) // 픽업존이 설정되었는지 여부
 // 로봇 이미지 import
 import homerobotImage from '../assets/homerobot.png'
 
-// API 기본 URL (SSE 연결용 - HTTPS 사용)
-// Mixed Content 에러 방지를 위해 HTTPS 사용
-const API_BASE_URL = 'https://218.49.207.198'
-console.log('🌐 API Base URL:', API_BASE_URL)
+// API 기본 URL 제거 - customer의 다른 API와 동일하게 상대 경로 사용
 
 // 남은 시간/진행바 설정 (백엔드 SSE 위치 데이터로부터 시작)
 const totalCountdownSeconds = 30
@@ -385,8 +382,9 @@ const startStreamingConnection = () => {
       eventSource.value.close()
     }
     
-    // 단일 SSE 연결 생성 (customer에서 실제로 작동하는 엔드포인트)
-    const streamingUrl = `${API_BASE_URL}/api/v1/streaming/subscribe/${appStore.robotId}`
+    // 단일 SSE 연결 생성 (customer의 다른 API와 동일한 방식)
+    const streamingUrl = `/api/v1/streaming/subscribe/${appStore.robotId}`
+    console.log('🔗 SSE 연결 URL:', streamingUrl)
     eventSource.value = new EventSource(streamingUrl)
     
     // 연결 성공
