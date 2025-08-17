@@ -321,8 +321,15 @@ const offlineCount = computed(() =>
 
 // 리뷰 관련 computed properties
 const averageRating = computed(() => {
-  console.log('averageRating computed 실행:', reviews.value)
+  console.log('averageRating computed 실행:', ratingData.value, reviews.value)
   
+  // 실제 API 응답에서 평균 별점 가져오기
+  if (ratingData.value?.averageRating !== undefined) {
+    console.log('API에서 평균 별점 가져옴:', ratingData.value.averageRating)
+    return ratingData.value.averageRating
+  }
+  
+  // 리뷰 목록에서 계산 (fallback)
   if (reviews.value.length === 0) {
     console.log('리뷰가 없음, 기본값 반환')
     return 4.2 // 테스트용 기본값
@@ -347,7 +354,25 @@ const recentReviews = computed(() => {
 const ratingChartData = computed(() => {
   console.log('ratingChartData computed 실행:', ratingData.value)
   
-  // 다양한 API 응답 구조 처리
+  // 실제 API 응답 구조 처리
+  if (ratingData.value?.ratingRangeCounts) {
+    // 실제 API 응답 구조: ratingRangeCounts
+    const counts = ratingData.value.ratingRangeCounts
+    console.log('ratingRangeCounts:', counts)
+    
+    const result = [
+      counts['1점'] || 0,
+      counts['2점'] || 0,
+      counts['3점'] || 0,
+      counts['4점'] || 0,
+      counts['5점'] || 0
+    ]
+    
+    console.log('ratingChartData 결과 (ratingRangeCounts):', result)
+    return result
+  }
+  
+  // 기존 구조들도 유지 (하위 호환성)
   let distribution = null
   
   if (ratingData.value?.ratingDistribution) {
