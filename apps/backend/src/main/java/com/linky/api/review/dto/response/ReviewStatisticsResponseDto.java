@@ -4,6 +4,8 @@ import java.util.Map;
 
 public record ReviewStatisticsResponseDto(
         double averageRating,
-        Map<String, Long> ratingRangeCounts
+        Map<String, Long> ratingRangeCounts,
+        long totalOrders,
+        long totalReviews
 ) {
 }
