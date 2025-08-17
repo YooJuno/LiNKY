@@ -4,10 +4,6 @@
         <h1>{{ title }}</h1>
       </div>
       <div class="header-right">
-        <div class="notification" @click="handleNotificationClick">
-          <v-icon class="notification-icon">mdi-bell</v-icon>
-          <span class="notification-badge">{{ notificationCount }}</span>
-        </div>
         <div class="user-profile" @click="handleProfileClick">
           <img :src="userAvatar" alt="Profile" class="profile-img" />
           <div class="user-info">
@@ -20,45 +16,71 @@
   </template>
   
   <script setup>
- 
-  import NotificationModal from './NotificationModal.vue'
+  import { ref, computed, onMounted, watch } from 'vue'
+  import { getUserInfo } from '../../api/sessionUtils.js'
   
   const props = defineProps({
     title: {
       type: String,
       default: 'Administrator'
-    },
-    notificationCount: {
-      type: Number,
-      default: 0
-    },
-    userName: {
-      type: String,
-      default: 'Moni Roy'
-    },
-    userRole: {
-      type: String,
-      default: 'Admin'
-    },
-    userAvatar: {
-      type: String,
-      default: '/admin/피카츄.png'
     }
   })
   
-  const emit = defineEmits(['notification-click', 'profile-click', 'notification-count-changed'])
+  const emit = defineEmits(['profile-click'])
   
-  const handleNotificationClick = () => {
-    emit('notification-click')
+  // 사용자 정보 상태
+  const userInfo = ref({
+    name: '',
+    role: '',
+    avatar: ''
+  })
+  
+  // 사용자 정보 계산된 속성
+  const userName = computed(() => {
+    return userInfo.value.name || '관리자'
+  })
+  
+  const userRole = computed(() => {
+    return userInfo.value.role || 'Admin'
+  })
+  
+  const userAvatar = computed(() => {
+    return userInfo.value.avatar || '/admin/피카츄.png'
+  })
+  
+  // 사용자 정보 로드
+  const loadUserInfo = () => {
+    try {
+      const userData = getUserInfo()
+      userInfo.value = {
+        name: userData.name,
+        role: userData.role,
+        avatar: userData.avatar
+      }
+      console.log('로드된 사용자 정보:', userInfo.value)
+    } catch (error) {
+      console.error('사용자 정보 로드 실패:', error)
+    }
   }
   
   const handleProfileClick = () => {
     emit('profile-click')
   }
   
-  const handleNotificationCountChanged = (count) => {
-    emit('notification-count-changed', count)
-  }
+  // 컴포넌트 마운트 시 사용자 정보 로드
+  onMounted(() => {
+    loadUserInfo()
+  })
+  
+  // 사용자 정보 변경 감지 (세션 변경 시)
+  watch(() => userInfo.value, (newUserInfo) => {
+    console.log('사용자 정보 변경됨:', newUserInfo)
+  }, { deep: true })
+  
+  // 주기적으로 사용자 정보 확인 (선택사항)
+  setInterval(() => {
+    loadUserInfo()
+  }, 30000) // 30초마다 확인
   </script>
   
   <style scoped>
@@ -81,49 +103,6 @@
     display: flex;
     align-items: center;
     gap: 20px;
-  }
-  
-  .notification {
-    position: relative;
-    cursor: pointer;
-    transition: transform 0.2s ease;
-  }
-  
-  .notification:hover {
-    transform: scale(1.1);
-  }
-  
-  .notification-icon {
-    font-size: 20px;
-    color: inherit;
-  }
-  
-  .notification-badge {
-    position: absolute;
-    top: -8px;
-    right: -8px;
-    background-color: #ff4757;
-    color: white;
-    border-radius: 50%;
-    width: 20px;
-    height: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    animation: pulse 2s infinite;
-  }
-  
-  @keyframes pulse {
-    0% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.1);
-    }
-    100% {
-      transform: scale(1);
-    }
   }
   
   .user-profile {

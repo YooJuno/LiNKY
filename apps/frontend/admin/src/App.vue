@@ -4,7 +4,6 @@ import { computed, ref, watch } from 'vue'
 import Sidebar from './components/parts/Sidebar.vue'
 import Header from './components/parts/Header.vue'
 import SettingsModal from './components/parts/SettingsModal.vue'
-import NotificationModal from './components/parts/NotificationModal.vue'
 import NotFound from './components/pages/NotFound.vue'
 import { useSettingsStore } from './stores/settingsStore'
 
@@ -26,11 +25,9 @@ const showLayout = computed(() => !hideLayoutPages.value)
 
 // 모달 상태 관리
 const showSettingsModal = ref(false)
-const showNotificationModal = ref(false)
 
 // 페이지 상태 관리
 const currentPageTitle = ref('Administrator')
-const notificationCount = ref(6)
 const currentMenu = ref('dashboard')
 
 // 메뉴 변경 핸들러
@@ -60,12 +57,6 @@ const handleProfileClick = () => {
 const openSettingsModal = () => {
   showSettingsModal.value = true
   console.log('Settings 모달 열기:', showSettingsModal.value)
-}
-
-// Notification 모달 열기
-const openNotificationModal = () => {
-  showNotificationModal.value = true
-  console.log('Notification 모달 열기:', showNotificationModal.value)
 }
 
 // 설정 저장 핸들러
@@ -130,11 +121,6 @@ const handleSettingsSaved = (settingsData) => {
   }
 }
 
-// 알림 개수 업데이트
-const updateNotificationCount = (count) => {
-  notificationCount.value = count
-}
-
 // 라우터 변경 감지하여 페이지 제목 업데이트
 watch(() => route.name, (newRouteName) => {
   if (newRouteName && !isLoginPage.value) {
@@ -173,10 +159,7 @@ watch(() => route.name, (newRouteName) => {
           <!-- 헤더 -->
           <Header 
             :title="currentPageTitle"
-            :notification-count="notificationCount"
-            @notification-click="openNotificationModal"
             @profile-click="handleProfileClick"
-            @notification-count-changed="updateNotificationCount"
           />
 
           <!-- 라우터 뷰 -->
@@ -189,10 +172,6 @@ watch(() => route.name, (newRouteName) => {
           @settings-saved="handleSettingsSaved"
         />
         
-        <NotificationModal 
-          v-model="showNotificationModal"
-          @notification-count-changed="updateNotificationCount"
-        />
       </div>
     </template>
 
