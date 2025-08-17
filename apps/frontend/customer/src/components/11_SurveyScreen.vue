@@ -61,7 +61,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useAppStore } from '../stores/appStore'
-import { api, submitReview } from '../config/api'
+import { submitReview } from '../config/api'
 
 const appStore = useAppStore()
 const selectedRating = ref(5)
