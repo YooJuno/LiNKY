@@ -20,8 +20,8 @@ class FaceDBMatcherNode(Node):
 
         # ===== 설정 =====
         self.camera_topic = '/left/image_rect'
-        self.threshold = 0.7     # L2 거리 임계값 (0.9~1.0 권장)
-        self.min_face = 50         # px
+        self.threshold = 0.95     # L2 거리 임계값 (0.9~1.0 권장)
+        self.min_face = 30         # px
         self.frame_skip = 10       # N프레임당 1회 처리
 
         # ===== 리소스 =====
@@ -74,7 +74,7 @@ class FaceDBMatcherNode(Node):
 
     def _detect_biggest_face(self, bgr):
         gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-        faces = self.face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4)
+        faces = self.face_cascade.detectMultiScale(gray, scaleFactor=1.05, minNeighbors=3)
         if len(faces) == 0:
             return None
         faces = [f for f in faces if f[2] >= self.min_face and f[3] >= self.min_face]
@@ -84,11 +84,14 @@ class FaceDBMatcherNode(Node):
         return bgr[y:y + h, x:x + w]
 
     def _embed_face(self, face_bgr):
-        # FaceNet 입력 규격에 맞게 전처리 (160x160 RGB)
         rgb = cv2.cvtColor(face_bgr, cv2.COLOR_BGR2RGB)
         rgb = cv2.resize(rgb, (160, 160))
         emb = self.embedder.embeddings([rgb.astype(np.float32)])[0]
+        # ★ 추가: 정규화
+        n = np.linalg.norm(emb) + 1e-12
+        emb = emb / n
         return emb
+
 
     def _l2(self, a, b) -> float:
         return float(np.linalg.norm(a - b))

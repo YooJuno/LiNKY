@@ -23,14 +23,20 @@ def main():
     img1 = encode_image_to_base64("/home/c102/S13P11C102/apps/robotics/media/face1.jpg")
     img2 = encode_image_to_base64("/home/c102/S13P11C102/apps/robotics/media/face2.jpg")
 
+
+#     [[12.624, -1.274], [35.17960, 126.80108]],
+#     [[12.781, -5.062], [35.17958, 126.80108]],
+#     [[ 8.279, -4.786], [35.17958, 126.80104]],
+
+
     # 더미 주문 데이터
     orders = [
         {
             "orderId": "101",
             "code": "A001",
             "tel": "010-1111-2222",
-            "customerLatitude": 0.0,
-            "customerLongitude": 0.0,
+            "customerLatitude": 35.179499,
+            "customerLongitude": 126.800970,
             "spaceNum": 1,
             "faceImage": img1
         },
@@ -38,8 +44,8 @@ def main():
             "orderId": "102",
             "code": "A002",
             "tel": "010-3333-4444",
-            "customerLatitude": 0.0,
-            "customerLongitude": 0.0,
+            "customerLatitude": 35.179484,
+            "customerLongitude": 126.800950,
             "spaceNum": 2,
             "faceImage": img2
         }
