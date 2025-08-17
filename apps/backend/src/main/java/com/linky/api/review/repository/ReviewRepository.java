@@ -18,4 +18,6 @@ public interface ReviewRepository {
     List<Review> findWithPagination(int minRating, String sortOption, int limit, int offset);
 
     ReviewStatsRawData findReviewStatistics();
+
+    long countAllReviews();
 }

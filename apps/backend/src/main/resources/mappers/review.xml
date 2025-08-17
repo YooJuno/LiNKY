@@ -55,6 +55,10 @@
             reviews
     </select>
 
+    <select id="countAllReviews" resultType="long">
+        SELECT COUNT(*) FROM reviews
+    </select>
+
     <resultMap id="reviewResultMap" type="Review">
         <id property="id" column="id" />
         <result property="orderId" column="order_id" />
