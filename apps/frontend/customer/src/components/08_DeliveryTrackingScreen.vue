@@ -1061,27 +1061,27 @@ onUnmounted(() => {
 
 .streaming-image-container {
   width: 100%;
-  height: calc(100vh - 280px);
+  height: calc(100vh - 200px);
   background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
   overflow: hidden;
-  padding: 0;
+  padding: 20px;
   box-sizing: border-box;
 }
 
 .streaming-image {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   background: #000;
   max-width: 100%;
   max-height: 100%;
   object-position: center;
-  border-radius: 0;
-  box-shadow: none;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
 
 .loading-container {
@@ -1292,9 +1292,7 @@ onUnmounted(() => {
   bottom: 0 !important;
   left: 0 !important;
   right: 0 !important;
-  transform: translateY(-80px) !important;
-  background: rgba(255, 255, 255, 0.95) !important;
-  backdrop-filter: blur(10px) !important;
+  transform: translateY(-100px) !important;
 }
 
 /* 상태 텍스트 */
