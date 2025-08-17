@@ -226,7 +226,8 @@ import ChatCard from '../parts/ChatCard.vue'
 import { getLogs, getRobotList } from '../../api/examples'
 import { useSettingsStore } from '../../stores/settingsStore'
   const router = useRouter()
-  
+
+const settingsStore = useSettingsStore()
   // Reactive data
 const chartData = ref([])
 const chartCategories = ref(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
