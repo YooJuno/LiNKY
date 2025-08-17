@@ -27,6 +27,7 @@ setup(
             'food_bay_controller_node = vehicle_contoller_pkg.food_bay_controller:main',
             'drive_controller_node = vehicle_contoller_pkg.drive_controller:main',
             'path_planner_node = vehicle_contoller_pkg.path_planner:main',
+            'teleop_cv_node = vehicle_contoller_pkg.teleop_cv:main',
         ]
     },
 )
