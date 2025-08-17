@@ -920,11 +920,13 @@ onMounted(() => {
   }, { deep: true })
   
   // 컴포넌트 마운트 시 자동으로 SSE 연결 시작 (admin과 동일한 방식)
-  if (appStore.robotId && appStore.robotId !== '') {
+  if (appStore.robotId && appStore.robotId !== null && appStore.robotId !== '') {
     console.log('🚀 컴포넌트 마운트 시 자동으로 SSE 연결 시작')
     startStreaming()
   } else {
     console.log('⚠️ robotId가 없어서 SSE 연결을 시작할 수 없습니다.')
+    console.log('🔍 robotId 값:', appStore.robotId)
+    console.log('🔍 robotId 타입:', typeof appStore.robotId)
   }
 })
 
