@@ -6,11 +6,11 @@
         <div class="info-box">
           <div class="info-item">
             <span class="info-label">주문번호 :</span>
-            <span class="info-value">{{ orderNumber }}</span>
+            <span class="info-value">{{ receiptData.id || '입력되지 않음' }}</span>
           </div>
           <div class="info-item">
             <span class="info-label">안심번호 :</span>
-            <span class="info-value">{{ safeNumber }}</span>
+            <span class="info-value">{{ receiptData.tel || '입력되지 않음' }}</span>
           </div>
         </div>
         <button class="next-button" @click="handleNext">다음</button>
@@ -26,7 +26,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useAppState } from '../composables/useAppState'
 import { api, createOrder } from '../config/api'
 
-const { goToLocationRequest, goToScanOption, setProgressPercent } = useAppState()
+const { goToLocationRequest, goToScanOption, setProgressPercent, receiptData } = useAppState()
 
 // URL에서 robotId 파라미터 가져오기 (자동스캔과 동일)
 const getRobotId = () => {
@@ -57,27 +57,78 @@ onMounted(() => {
 // 주문 생성 함수
 const createOrderFunction = async () => {
   try {
-    const result = await createOrder({
-      // 주문 데이터
+    console.log('🚀 createOrder 시작 - receiptData:', receiptData.value)
+    
+    // 자동 스캔과 정확히 동일한 API 호출 방식 사용
+    const requestData = {
+      robotId: getRobotId(),
+      code: receiptData.value.id,        // 주문번호
+      tel: receiptData.value.tel         // 안심번호
+    }
+    
+    console.log('📤 전송할 데이터:', requestData)
+    console.log('🔍 robotId:', getRobotId())
+    console.log('🔍 code (주문번호):', receiptData.value.id)
+    console.log('🔍 tel (안심번호):', receiptData.value.tel)
+    
+    // 자동 스캔과 동일한 fetch 방식 사용
+    fetch('/api/v1/orders/create', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestData)
     })
-    console.log('주문 생성 성공:', result)
+    .then(response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+      return response.json()
+    })
+    .then(result => {
+      console.log('✅ 주문정보 API 응답:', result)
+    })
+    .catch(error => {
+      console.error('❌ 주문정보 API 호출 실패:', error)
+    })
+    
+    console.log('✅ createOrder 완료 (백그라운드에서 실행)')
     
   } catch (error) {
-    console.error('주문 생성 실패:', error)
+    console.error('❌ 주문 생성 실패:', error)
   }
 }
 
 const handleNext = () => {
-  console.log('다음 버튼 클릭됨 - handleNext 시작')
+  console.log('🚀 다음 버튼 클릭됨 - handleNext 시작')
+  console.log('📝 현재 receiptData:', receiptData.value)
+  console.log('🔍 receiptData.id:', receiptData.value?.id)
+  console.log('🔍 receiptData.tel:', receiptData.value?.tel)
+  console.log('🔍 props orderNumber:', props.orderNumber)
+  console.log('🔍 props safeNumber:', props.safeNumber)
+  
+  // receiptData가 비어있는지 확인
+  if (!receiptData.value?.id || !receiptData.value?.tel) {
+    console.error('❌ receiptData가 비어있습니다!')
+    console.error('❌ id:', receiptData.value?.id)
+    console.error('❌ tel:', receiptData.value?.tel)
+    return
+  }
+  
+  // localStorage에 저장하여 페이지 이동 시에도 데이터 유지 (자동 스캔과 동일)
+  localStorage.setItem('receiptData', JSON.stringify(receiptData.value))
+  console.log('localStorage에 receiptData 저장 완료')
   
   // API 호출은 하되 기다리지 않음 (백그라운드에서 실행, 자동스캔과 동일)
   createOrderFunction()
   
-  console.log('다음 화면으로 이동 시작')
-  // API 호출 결과와 관계없이 바로 다음 화면으로 이동
-  goToLocationRequest()
+  console.log('🚀 다음 화면으로 이동 시작')
   
-  console.log('handleNext 완료')
+  // 자동 스캔과 동일한 방식으로 화면 이동
+  // 바로 LocationRequest 화면으로 이동 (강제 이동)
+  window.location.href = '/rider/location-request'
+  
+  console.log('✅ handleNext 완료')
 }
 
 const handleHelp = () => {

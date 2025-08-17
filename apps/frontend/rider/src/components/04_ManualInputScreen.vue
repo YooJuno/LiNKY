@@ -65,7 +65,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useAppState } from '../composables/useAppState'
 import ManualConfirmModal from './05_ManualConfirmScreen.vue'
 
-const { setProgressPercent } = useAppState()
+const { setProgressPercent, receiptData } = useAppState()
 
 const orderNumber = ref('')
 const safeNumber = ref('')
@@ -129,6 +129,14 @@ const formatPhoneNumber = () => {
 
 const handleNext = () => {
   if (isFormValid.value) {
+    // receiptData에 데이터 저장 (자동 스캔과 동일)
+    receiptData.value = {
+      id: orderNumber.value,      // 주문번호
+      tel: safeNumber.value       // 안심번호
+    }
+    
+    console.log('📝 receiptData에 저장됨:', receiptData.value)
+    
     // 모달 표시
     showConfirmModal.value = true
   }

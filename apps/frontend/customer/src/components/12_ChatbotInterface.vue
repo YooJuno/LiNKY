@@ -98,9 +98,11 @@ import { useAppStore } from '../stores/appStore'
 import { useWebSocket } from '../composables/useWebSocket'
 import { useAiChat } from '../composables/useAiChat'
 
+// 이벤트 정의
+const emit = defineEmits(['close'])
+
 const appStore = useAppStore()
-const { closeChatbot, goToWelcome } = appStore
-const { connected, messages, sendMessage: sendWebSocketMessage, setOrderCode } = useWebSocket()
+const { connected, messages, sendMessage: sendWebSocketMessage, setOrderCode, disconnect } = useWebSocket()
 const { sendMessage: sendAiMessage, isLoading, error } = useAiChat()
 
 const userInput = ref('')
@@ -178,7 +180,7 @@ const selectOption = async (option) => {
        const aiResponse = await sendAiMessage(`${option}에 대한 상담을 받고 싶습니다.`)
        console.log('AI 응답 받음:', aiResponse)
        
-       // AI 응답을 즉시 화면에 표시
+       // AI 응답을 즉시 화면에 표시 (useAiChat에서 이미 data 필드 추출됨)
        const botMessage = {
          sender: 'bot',
          content: aiResponse,
@@ -237,7 +239,7 @@ const selectOption = async (option) => {
       const aiResponse = await sendAiMessage(userQuestion)
       console.log('AI 응답 받음:', aiResponse)
       
-      // AI 응답을 즉시 화면에 표시
+      // AI 응답을 즉시 화면에 표시 (useAiChat에서 이미 data 필드 추출됨)
       const botMessage = {
         sender: 'bot',
         content: aiResponse,
@@ -276,11 +278,18 @@ const scrollToBottom = () => {
 }
 
 const closeChat = () => {
-  closeChatbot()
+  console.log('🚀 챗봇 닫기 시작')
   
-  // 피니아 스토어의 goToWelcome 함수 사용 (URL 파라미터 유지)
-  console.log('welcome 화면으로 이동 시작 (URL 파라미터 유지)')
-  goToWelcome()
+  // WebSocket 연결 종료
+  console.log('🔌 WebSocket 연결 종료 시작')
+  disconnect()
+  console.log('✅ WebSocket 연결 종료 완료')
+  
+  // 부모 컴포넌트(WelcomeScreen)에 close 이벤트 발생
+  console.log('📍 부모 컴포넌트에 close 이벤트 발생')
+  emit('close')
+  
+  console.log('✅ 챗봇 닫기 완료')
 }
 
 onMounted(() => {

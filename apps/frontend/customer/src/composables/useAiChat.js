@@ -16,6 +16,30 @@ export const useAiChat = () => {
       
       // 백엔드 API 응답 구조에 맞게 처리
       if (response && response.data) {
+        console.log('🔍 response.data:', response.data)
+        console.log('🔍 response.data 타입:', typeof response.data)
+        
+        // response.data가 객체이고 data 필드가 있는 경우
+        if (typeof response.data === 'object' && response.data.data) {
+          console.log('✅ AI 응답에서 data 필드 추출:', response.data.data)
+          return response.data.data
+        }
+        
+        // response.data가 문자열이고 JSON 형태인 경우
+        if (typeof response.data === 'string' && response.data.trim().startsWith('{')) {
+          try {
+            const parsedData = JSON.parse(response.data)
+            if (parsedData.data) {
+              console.log('✅ AI 응답 문자열에서 data 필드 추출:', parsedData.data)
+              return parsedData.data
+            }
+          } catch (parseError) {
+            console.log('⚠️ JSON 파싱 실패, 원본 응답 사용:', response.data)
+          }
+        }
+        
+        // data 필드가 없는 경우 원본 반환
+        console.log('📍 data 필드가 없음, 원본 응답 반환:', response.data)
         return response.data
       } else if (response && response.message) {
         return response.message
