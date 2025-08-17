@@ -16,6 +16,9 @@ export const useAppStore = defineStore('app', () => {
   const sectionNum = ref('')     // 음식함 번호
   const robotPosition = ref({ latitude: 0, longitude: 0 }) // 로봇 현재 위치
   
+  // 위치 전용 SSE 관련 (Admin처럼 일반 변수 사용)
+  let locationEventSource = null  // ✅ ref() 제거, 일반 변수로 변경
+  
   // 스토어 초기화 시 URL 파라미터 자동 파싱
   const initializeStore = () => {
     console.log('🚀 useAppStore 초기화 시작')
@@ -23,9 +26,6 @@ export const useAppStore = defineStore('app', () => {
     console.log('✅ useAppStore 초기화 완료')
   }
   
-  // 위치 전용 SSE 관련
-  let locationEventSource = null
-
   // 네비게이션 함수들
   const goToWelcome = () => {
     // 현재 URL의 파라미터를 유지하면서 welcome 화면으로 이동
@@ -100,37 +100,51 @@ export const useAppStore = defineStore('app', () => {
   }
 
   const closeFaceRecognitionModal = () => {
-    window.closeFaceRecognitionModal()
+    if (window.closeFaceRecognitionModal) {
+      window.closeFaceRecognitionModal()
+    }
     console.log('얼굴 인식 모달 닫기')
   }
 
   const openFoodCompartment = () => {
-    window.openFoodCompartment()
+    if (window.openFoodCompartment) {
+      window.openFoodCompartment()
+    }
     console.log('음식함 화면 표시')
   }
 
   const closeFoodCompartment = () => {
-    window.closeFoodCompartment()
+    if (window.closeFoodCompartment) {
+      window.closeFoodCompartment()
+    }
     console.log('음식함 화면 닫기')
   }
 
   const openSurveyScreen = () => {
-    window.openSurveyScreen()
+    if (window.openSurveyScreen) {
+      window.openSurveyScreen()
+    }
     console.log('설문조사 화면 표시')
   }
 
   const closeSurveyScreen = () => {
-    window.closeSurveyScreen()
+    if (window.closeSurveyScreen) {
+      window.closeSurveyScreen()
+    }
     console.log('설문조사 화면 닫기')
   }
 
   const openChatbot = () => {
-    window.openChatbot()
+    if (window.openChatbot) {
+      window.openChatbot()
+    }
     console.log('챗봇 표시')
   }
 
   const closeChatbot = () => {
-    window.closeChatbot()
+    if (window.closeChatbot) {
+      window.closeChatbot()
+    }
     console.log('챗봇 닫기')
   }
 
@@ -169,19 +183,13 @@ export const useAppStore = defineStore('app', () => {
         console.log('✅ sectionNum 저장됨:', sectionNumParam)
       }
       
-      console.log('🎯 최종 저장된 상태:', { 
-        orderCode: orderCode.value, 
-        robotId: robotId.value, 
-        orderId: orderId.value, 
-        sectionNum: sectionNum.value 
-      })
-      
-      return {
-        code: orderCode.value,
+      console.log('🎯 최종 저장된 상태:', {
+        orderCode: orderCode.value,
         robotId: robotId.value,
         orderId: orderId.value,
         sectionNum: sectionNum.value
-      }
+      })
+      
     } catch (error) {
       console.error('❌ URL 파라미터 파싱 중 오류 발생:', error)
       return {
@@ -193,9 +201,9 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  // 위치 전용 SSE 시작 함수
+  // 위치 전용 SSE 시작 함수 (Admin처럼 일반 변수 사용)
   const startLocationSSE = (robotId) => {
-    if (!robotId || locationEventSource) {
+    if (!robotId || locationEventSource) {  // ✅ .value 제거
       console.log('📍 useAppStore: SSE 시작 조건 불충족 또는 이미 연결됨')
       return
     }
@@ -205,7 +213,7 @@ export const useAppStore = defineStore('app', () => {
       console.log('📍 useAppStore: 위치 SSE 연결 시작:', url)
       
       const es = new EventSource(url)
-      locationEventSource = es
+      locationEventSource = es  // ✅ .value 제거
 
       es.addEventListener('robotLocation', (event) => {
         try {
@@ -234,9 +242,9 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  // 위치 전용 SSE 중지 함수
+  // 위치 전용 SSE 중지 함수 (Admin처럼 일반 변수 사용)
   const stopLocationSSE = () => {
-    if (locationEventSource) {
+    if (locationEventSource) {  // ✅ .value 제거
       locationEventSource.close()
       locationEventSource = null
       console.log('📍 useAppStore: 위치 전용 SSE 연결 중지됨')
@@ -253,6 +261,7 @@ export const useAppStore = defineStore('app', () => {
     orderId,
     sectionNum,
     robotPosition,
+    locationEventSource,  // ✅ 일반 변수 반환
     
     // 함수들
     initializeStore,
