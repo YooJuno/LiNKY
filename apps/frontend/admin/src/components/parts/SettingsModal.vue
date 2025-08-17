@@ -12,73 +12,218 @@
 
       <v-card-text class="settings-content">
         <v-tabs v-model="activeTab" color="#3dade5" class="settings-tabs">
-          <v-tab value="general">
+          <v-tab value="autoRefresh">
+            <v-icon left>mdi-refresh</v-icon>
+            자동 새로고침
+          </v-tab>
+          <v-tab value="streaming">
+            <v-icon left>mdi-video</v-icon>
+            스트리밍
+          </v-tab>
+          <v-tab value="location">
+            <v-icon left>mdi-map-marker</v-icon>
+            위치 추적
+          </v-tab>
+          <v-tab value="system">
             <v-icon left>mdi-cog-outline</v-icon>
-            일반
-          </v-tab>
-          <v-tab value="notifications">
-            <v-icon left>mdi-bell-outline</v-icon>
-            알림
-          </v-tab>
-          <v-tab value="appearance">
-            <v-icon left>mdi-palette-outline</v-icon>
-            외관
-          </v-tab>
-          <v-tab value="security">
-            <v-icon left>mdi-shield-outline</v-icon>
-            보안
+            시스템
           </v-tab>
         </v-tabs>
 
         <v-window v-model="activeTab" class="settings-window">
-          <!-- 일반 설정 -->
-          <v-window-item value="general">
+          <!-- 자동 새로고침 설정 -->
+          <v-window-item value="autoRefresh">
             <div class="tab-content">
-              <h3 class="section-title">일반 설정</h3>
+              <h3 class="section-title">자동 새로고침 설정</h3>
               
               <v-list class="settings-list">
                 <v-list-item>
                   <v-list-item-content>
-                    <v-list-item-title>언어</v-list-item-title>
-                    <v-list-item-subtitle>인터페이스 언어를 선택하세요</v-list-item-subtitle>
-                  </v-list-item-content>
-                  <v-list-item-action>
-                    <v-select
-                      v-model="settings.language"
-                      :items="['한국어', 'English', '日本語']"
-                      variant="outlined"
-                      density="compact"
-                      hide-details
-                    ></v-select>
-                  </v-list-item-action>
-                </v-list-item>
-
-                <v-list-item>
-                  <v-list-item-content>
-                    <v-list-item-title>시간대</v-list-item-title>
-                    <v-list-item-subtitle>표시할 시간대를 선택하세요</v-list-item-subtitle>
-                  </v-list-item-content>
-                  <v-list-item-action>
-                    <v-select
-                      v-model="settings.timezone"
-                      :items="['Asia/Seoul', 'UTC', 'America/New_York']"
-                      variant="outlined"
-                      density="compact"
-                      hide-details
-                    ></v-select>
-                  </v-list-item-action>
-                </v-list-item>
-
-                <v-list-item>
-                  <v-list-item-content>
-                    <v-list-item-title>자동 새로고침</v-list-item-title>
-                    <v-list-item-subtitle>데이터 자동 새로고침 간격</v-list-item-subtitle>
+                    <v-list-item-title>로그 자동 새로고침</v-list-item-title>
+                    <v-list-item-subtitle>Log.vue와 Administrator.vue의 로그 데이터 자동 갱신</v-list-item-subtitle>
                   </v-list-item-content>
                   <v-list-item-action>
                     <v-switch
-                      v-model="settings.autoRefresh"
+                      v-model="settings.logAutoRefresh"
                       color="#3dade5"
                       hide-details
+                      @change="handleLogAutoRefreshChange"
+                    ></v-switch>
+                  </v-list-item-action>
+                </v-list-item>
+
+                <v-list-item v-if="settings.logAutoRefresh">
+                  <v-list-item-content>
+                    <v-list-item-title>로그 새로고침 간격</v-list-item-title>
+                    <v-list-item-subtitle>로그 데이터 자동 갱신 주기</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-select
+                      v-model="settings.logRefreshInterval"
+                      :items="logRefreshIntervalOptions"
+                      variant="outlined"
+                      density="compact"
+                      hide-details
+                      @update:model-value="handleLogRefreshIntervalChange"
+                    ></v-select>
+                  </v-list-item-action>
+                </v-list-item>
+
+                <v-list-item>
+                  <v-list-item-content>
+                    <v-list-item-title>로봇 상태 자동 새로고침</v-list-item-title>
+                    <v-list-item-subtitle>RobotStatus.vue의 로봇 목록 자동 갱신</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-switch
+                      v-model="settings.robotStatusAutoRefresh"
+                      color="#3dade5"
+                      hide-details
+                      @change="handleRobotStatusAutoRefreshChange"
+                    ></v-switch>
+                  </v-list-item-action>
+                </v-list-item>
+
+                <v-list-item v-if="settings.robotStatusAutoRefresh">
+                  <v-list-item-content>
+                    <v-list-item-title>로봇 상태 새로고침 간격</v-list-item-title>
+                    <v-list-item-subtitle>로봇 상태 데이터 자동 갱신 주기</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-select
+                      v-model="settings.robotStatusRefreshInterval"
+                      :items="robotStatusRefreshIntervalOptions"
+                      variant="outlined"
+                      density="compact"
+                      hide-details
+                      @update:model-value="handleRobotStatusRefreshIntervalChange"
+                    ></v-select>
+                  </v-list-item-action>
+                </v-list-item>
+              </v-list>
+            </div>
+          </v-window-item>
+
+          <!-- 스트리밍 설정 -->
+          <v-window-item value="streaming">
+            <div class="tab-content">
+              <h3 class="section-title">스트리밍 설정</h3>
+              
+              <v-list class="settings-list">
+                <v-list-item>
+                  <v-list-item-content>
+                    <v-list-item-title>스트리밍 자동 연결</v-list-item-title>
+                    <v-list-item-subtitle>RobotPosition.vue 페이지 로드 시 스트리밍 자동 연결</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-switch
+                      v-model="settings.autoStreaming"
+                      color="#3dade5"
+                      hide-details
+                      @change="handleAutoStreamingChange"
+                    ></v-switch>
+                  </v-list-item-action>
+                </v-list-item>
+
+                <v-list-item>
+                  <v-list-item-content>
+                    <v-list-item-title>연결 상태 표시</v-list-item-title>
+                    <v-list-item-subtitle>SSE 연결 상태 실시간 표시</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-switch
+                      v-model="settings.showConnectionStatus"
+                      color="#3dade5"
+                      hide-details
+                      @change="handleConnectionStatusChange"
+                    ></v-switch>
+                  </v-list-item-action>
+                </v-list-item>
+
+                <v-list-item>
+                  <v-list-item-content>
+                    <v-list-item-title>자동 재연결</v-list-item-title>
+                    <v-list-item-subtitle>SSE 연결 끊김 시 자동 재연결</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-switch
+                      v-model="settings.autoReconnect"
+                      color="#3dade5"
+                      hide-details
+                      @change="handleAutoReconnectChange"
+                    ></v-switch>
+                  </v-list-item-action>
+                </v-list-item>
+
+                <v-list-item v-if="settings.autoReconnect">
+                  <v-list-item-content>
+                    <v-list-item-title>재연결 시도 횟수</v-list-item-title>
+                    <v-list-item-subtitle>최대 재연결 시도 횟수</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-select
+                      v-model="settings.maxReconnectAttempts"
+                      :items="reconnectAttemptsOptions"
+                      variant="outlined"
+                      density="compact"
+                      hide-details
+                      @update:model-value="handleReconnectAttemptsChange"
+                    ></v-select>
+                  </v-list-item-action>
+                </v-list-item>
+              </v-list>
+            </div>
+          </v-window-item>
+
+          <!-- 위치 추적 설정 -->
+          <v-window-item value="location">
+            <div class="tab-content">
+              <h3 class="section-title">위치 추적 설정</h3>
+              
+              <v-list class="settings-list">
+                <v-list-item>
+                  <v-list-item-content>
+                    <v-list-item-title>로봇 위치 자동 추적</v-list-item-title>
+                    <v-list-item-subtitle>RobotPosition.vue의 로봇 위치 자동 업데이트</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-switch
+                      v-model="settings.robotLocationTracking"
+                      color="#3dade5"
+                      hide-details
+                      @change="handleRobotLocationTrackingChange"
+                    ></v-switch>
+                  </v-list-item-action>
+                </v-list-item>
+
+                <v-list-item v-if="settings.robotLocationTracking">
+                  <v-list-item-content>
+                    <v-list-item-title>위치 업데이트 주기</v-list-item-title>
+                    <v-list-item-subtitle>로봇 위치 갱신 간격</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-select
+                      v-model="settings.locationUpdateInterval"
+                      :items="locationIntervalOptions"
+                      variant="outlined"
+                      density="compact"
+                      hide-details
+                      @update:model-value="handleLocationIntervalChange"
+                    ></v-select>
+                  </v-list-item-action>
+                </v-list-item>
+
+                <v-list-item>
+                  <v-list-item-content>
+                    <v-list-item-title>카카오맵 자동 로드</v-list-item-title>
+                    <v-list-item-subtitle>RobotPosition.vue 페이지 로드 시 카카오맵 자동 초기화</v-list-item-subtitle>
+                  </v-list-item-content>
+                  <v-list-item-action>
+                    <v-switch
+                      v-model="settings.autoLoadKakaoMap"
+                      color="#3dade5"
+                      hide-details
+                      @change="handleAutoLoadKakaoMapChange"
                     ></v-switch>
                   </v-list-item-action>
                 </v-list-item>
@@ -86,141 +231,56 @@
             </div>
           </v-window-item>
 
-          <!-- 알림 설정 -->
-          <v-window-item value="notifications">
+          <!-- 시스템 설정 -->
+          <v-window-item value="system">
             <div class="tab-content">
-              <h3 class="section-title">알림 설정</h3>
+              <h3 class="section-title">시스템 설정</h3>
               
               <v-list class="settings-list">
                 <v-list-item>
                   <v-list-item-content>
-                    <v-list-item-title>이메일 알림</v-list-item-title>
-                    <v-list-item-subtitle>중요한 이벤트에 대한 이메일 알림</v-list-item-subtitle>
+                    <v-list-item-title>에러 로깅</v-list-item-title>
+                    <v-list-item-subtitle>상세한 에러 정보 콘솔 출력</v-list-item-subtitle>
                   </v-list-item-content>
                   <v-list-item-action>
                     <v-switch
-                      v-model="settings.emailNotifications"
+                      v-model="settings.detailedErrorLogging"
                       color="#3dade5"
                       hide-details
+                      @change="handleErrorLoggingChange"
                     ></v-switch>
                   </v-list-item-action>
                 </v-list-item>
 
                 <v-list-item>
                   <v-list-item-content>
-                    <v-list-item-title>로봇 상태 알림</v-list-item-title>
-                    <v-list-item-subtitle>로봇 상태 변경 시 알림</v-list-item-subtitle>
+                    <v-list-item-title>API 재시도</v-list-item-title>
+                    <v-list-item-subtitle>API 요청 실패 시 자동 재시도</v-list-item-subtitle>
                   </v-list-item-content>
                   <v-list-item-action>
                     <v-switch
-                      v-model="settings.robotStatusNotifications"
+                      v-model="settings.apiAutoRetry"
                       color="#3dade5"
                       hide-details
+                      @change="handleApiAutoRetryChange"
                     ></v-switch>
                   </v-list-item-action>
                 </v-list-item>
 
-                <v-list-item>
+                <v-list-item v-if="settings.apiAutoRetry">
                   <v-list-item-content>
-                    <v-list-item-title>시스템 로그 알림</v-list-item-title>
-                    <v-list-item-subtitle>중요한 시스템 로그 발생 시 알림</v-list-item-subtitle>
-                  </v-list-item-content>
-                  <v-list-item-action>
-                    <v-switch
-                      v-model="settings.systemLogNotifications"
-                      color="#3dade5"
-                      hide-details
-                    ></v-switch>
-                  </v-list-item-action>
-                </v-list-item>
-
-                <v-list-item>
-                  <v-list-item-content>
-                    <v-list-item-title>알림음</v-list-item-title>
-                    <v-list-item-subtitle>알림 발생 시 소리 재생</v-list-item-subtitle>
-                  </v-list-item-content>
-                  <v-list-item-action>
-                    <v-switch
-                      v-model="settings.soundNotifications"
-                      color="#3dade5"
-                      hide-details
-                    ></v-switch>
-                  </v-list-item-action>
-                </v-list-item>
-              </v-list>
-            </div>
-          </v-window-item>
-
-          <!-- 외관 설정 -->
-          <v-window-item value="appearance">
-            <div class="tab-content">
-              <h3 class="section-title">외관 설정</h3>
-              
-              <v-list class="settings-list">
-                <v-list-item>
-                  <v-list-item-content>
-                    <v-list-item-title>테마</v-list-item-title>
-                    <v-list-item-subtitle>인터페이스 테마를 선택하세요</v-list-item-subtitle>
+                    <v-list-item-title>API 재시도 횟수</v-list-item-title>
+                    <v-list-item-subtitle>최대 API 재시도 횟수</v-list-item-subtitle>
                   </v-list-item-content>
                   <v-list-item-action>
                     <v-select
-                      v-model="settings.theme"
-                      :items="['다크', '라이트', '시스템']"
+                      v-model="settings.maxApiRetryCount"
+                      :items="apiRetryCountOptions"
                       variant="outlined"
                       density="compact"
                       hide-details
+                      @update:model-value="handleApiRetryCountChange"
                     ></v-select>
-                  </v-list-item-action>
-                </v-list-item>
-
-                <v-list-item>
-                  <v-list-item-content>
-                    <v-list-item-title>애니메이션</v-list-item-title>
-                    <v-list-item-subtitle>인터페이스 애니메이션 활성화</v-list-item-subtitle>
-                  </v-list-item-content>
-                  <v-list-item-action>
-                    <v-switch
-                      v-model="settings.animations"
-                      color="#3dade5"
-                      hide-details
-                    ></v-switch>
-                  </v-list-item-action>
-                </v-list-item>
-
-                <v-list-item>
-                  <v-list-item-content>
-                    <v-list-item-title>컴팩트 모드</v-list-item-title>
-                    <v-list-item-subtitle>더 조밀한 레이아웃 사용</v-list-item-subtitle>
-                  </v-list-item-content>
-                  <v-list-item-action>
-                    <v-switch
-                      v-model="settings.compactMode"
-                      color="#3dade5"
-                      hide-details
-                    ></v-switch>
-                  </v-list-item-action>
-                </v-list-item>
-              </v-list>
-            </div>
-          </v-window-item>
-
-          <!-- 보안 설정 -->
-          <v-window-item value="security">
-            <div class="tab-content">
-              <h3 class="section-title">보안 설정</h3>
-              
-              <v-list class="settings-list">
-                <v-list-item>
-                  <v-list-item-content>
-                    <v-list-item-title>2단계 인증</v-list-item-title>
-                    <v-list-item-subtitle>추가 보안을 위한 2단계 인증</v-list-item-subtitle>
-                  </v-list-item-content>
-                  <v-list-item-action>
-                    <v-switch
-                      v-model="settings.twoFactorAuth"
-                      color="#3dade5"
-                      hide-details
-                    ></v-switch>
                   </v-list-item-action>
                 </v-list-item>
 
@@ -232,25 +292,12 @@
                   <v-list-item-action>
                     <v-select
                       v-model="settings.sessionTimeout"
-                      :items="['15분', '30분', '1시간', '4시간', '무제한']"
+                      :items="sessionTimeoutOptions"
                       variant="outlined"
                       density="compact"
                       hide-details
+                      @update:model-value="handleSessionTimeoutChange"
                     ></v-select>
-                  </v-list-item-action>
-                </v-list-item>
-
-                <v-list-item>
-                  <v-list-item-content>
-                    <v-list-item-title>로그인 알림</v-list-item-title>
-                    <v-list-item-subtitle>새로운 로그인 시 알림</v-list-item-subtitle>
-                  </v-list-item-content>
-                  <v-list-item-action>
-                    <v-switch
-                      v-model="settings.loginNotifications"
-                      color="#3dade5"
-                      hide-details
-                    ></v-switch>
                   </v-list-item-action>
                 </v-list-item>
               </v-list>
@@ -291,6 +338,7 @@
 
 <script setup>
 import { ref, reactive, watch } from 'vue'
+import { useSettingsStore } from '../../stores/settingsStore'
 
 const props = defineProps({
   modelValue: {
@@ -302,23 +350,77 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'settings-saved'])
 
 const isOpen = ref(false)
-const activeTab = ref('general')
+const activeTab = ref('autoRefresh')
+const settingsStore = useSettingsStore()
 
-// 설정 데이터
+// 설정 옵션들 - 실제 컴포넌트에서 사용하는 값들
+const logRefreshIntervalOptions = [
+  { title: '5초', value: 5000 },
+  { title: '10초', value: 10000 },
+  { title: '30초', value: 30000 },
+  { title: '1분', value: 60000 }
+]
+
+const robotStatusRefreshIntervalOptions = [
+  { title: '5초', value: 5000 },
+  { title: '10초', value: 10000 },
+  { title: '30초', value: 30000 },
+  { title: '1분', value: 60000 }
+]
+
+const locationIntervalOptions = [
+  { title: '3초', value: 3000 },
+  { title: '5초', value: 5000 },
+  { title: '10초', value: 10000 },
+  { title: '30초', value: 30000 }
+]
+
+const reconnectAttemptsOptions = [
+  { title: '3회', value: 3 },
+  { title: '5회', value: 5 },
+  { title: '10회', value: 10 },
+  { title: '무제한', value: -1 }
+]
+
+const apiRetryCountOptions = [
+  { title: '1회', value: 1 },
+  { title: '3회', value: 3 },
+  { title: '5회', value: 5 },
+  { title: '10회', value: 10 }
+]
+
+const sessionTimeoutOptions = [
+  { title: '15분', value: 15 },
+  { title: '30분', value: 30 },
+  { title: '1시간', value: 60 },
+  { title: '4시간', value: 240 },
+  { title: '무제한', value: 0 }
+]
+
+// 설정 데이터 - 스토어의 현재 값을 반영
 const settings = reactive({
-  language: '한국어',
-  timezone: 'Asia/Seoul',
-  autoRefresh: true,
-  emailNotifications: true,
-  robotStatusNotifications: true,
-  systemLogNotifications: false,
-  soundNotifications: true,
-  theme: '다크',
-  animations: true,
-  compactMode: false,
-  twoFactorAuth: false,
-  sessionTimeout: '30분',
-  loginNotifications: true
+  // 자동 새로고침 (Log.vue, Administrator.vue)
+  logAutoRefresh: settingsStore.settings.logAutoRefresh,
+  logRefreshInterval: settingsStore.settings.logRefreshInterval,
+  robotStatusAutoRefresh: settingsStore.settings.robotStatusAutoRefresh,
+  robotStatusRefreshInterval: settingsStore.settings.robotStatusRefreshInterval,
+  
+  // 스트리밍 (RobotPosition.vue)
+  autoStreaming: settingsStore.settings.autoStreaming,
+  showConnectionStatus: settingsStore.settings.showConnectionStatus,
+  autoReconnect: settingsStore.settings.autoReconnect,
+  maxReconnectAttempts: settingsStore.settings.maxReconnectAttempts,
+  
+  // 위치 추적 (RobotPosition.vue)
+  robotLocationTracking: settingsStore.settings.robotLocationTracking,
+  locationUpdateInterval: settingsStore.settings.locationUpdateInterval,
+  autoLoadKakaoMap: settingsStore.settings.autoLoadKakaoMap,
+  
+  // 시스템
+  detailedErrorLogging: settingsStore.settings.detailedErrorLogging,
+  apiAutoRetry: settingsStore.settings.apiAutoRetry,
+  maxApiRetryCount: settingsStore.settings.maxApiRetryCount,
+  sessionTimeout: settingsStore.settings.sessionTimeout
 })
 
 // 모달 열기/닫기
@@ -330,33 +432,192 @@ watch(isOpen, (newVal) => {
   emit('update:modelValue', newVal)
 })
 
+// 스토어 값 변경 시 로컬 설정 동기화
+watch(() => settingsStore.settings, (newSettings) => {
+  Object.assign(settings, newSettings)
+}, { deep: true })
+
+// 설정 변경 핸들러들 - 실제 컴포넌트와 연동
+const handleLogAutoRefreshChange = (value) => {
+  console.log('로그 자동 새로고침 설정 변경:', value)
+  emit('settings-saved', { 
+    type: 'logAutoRefresh', 
+    enabled: value, 
+    interval: settings.logRefreshInterval,
+    target: ['Log.vue', 'Administrator.vue']
+  })
+}
+
+const handleLogRefreshIntervalChange = (value) => {
+  console.log('로그 새로고침 간격 변경:', value)
+  emit('settings-saved', { 
+    type: 'logRefreshInterval', 
+    value,
+    target: ['Log.vue', 'Administrator.vue']
+  })
+}
+
+const handleRobotStatusAutoRefreshChange = (value) => {
+  console.log('로봇 상태 자동 새로고침 설정 변경:', value)
+  emit('settings-saved', { 
+    type: 'robotStatusAutoRefresh', 
+    enabled: value, 
+    interval: settings.robotStatusRefreshInterval,
+    target: ['RobotStatus.vue', 'Administrator.vue']
+  })
+}
+
+const handleRobotStatusRefreshIntervalChange = (value) => {
+  console.log('로봇 상태 새로고침 간격 변경:', value)
+  emit('settings-saved', { 
+    type: 'robotStatusRefreshInterval', 
+    value,
+    target: ['RobotStatus.vue', 'Administrator.vue']
+  })
+}
+
+const handleAutoStreamingChange = (value) => {
+  console.log('스트리밍 자동 연결 설정 변경:', value)
+  emit('settings-saved', { 
+    type: 'autoStreaming', 
+    value,
+    target: ['RobotPosition.vue']
+  })
+}
+
+const handleConnectionStatusChange = (value) => {
+  console.log('연결 상태 표시 설정 변경:', value)
+  emit('settings-saved', { 
+    type: 'showConnectionStatus', 
+    value,
+    target: ['RobotPosition.vue']
+  })
+}
+
+const handleAutoReconnectChange = (value) => {
+  console.log('자동 재연결 설정 변경:', value)
+  emit('settings-saved', { 
+    type: 'autoReconnect', 
+    enabled: value, 
+    maxAttempts: settings.maxReconnectAttempts,
+    target: ['RobotPosition.vue']
+  })
+}
+
+const handleReconnectAttemptsChange = (value) => {
+  console.log('재연결 시도 횟수 변경:', value)
+  emit('settings-saved', { 
+    type: 'maxReconnectAttempts', 
+    value,
+    target: ['RobotPosition.vue']
+  })
+}
+
+const handleRobotLocationTrackingChange = (value) => {
+  console.log('로봇 위치 추적 설정 변경:', value)
+  emit('settings-saved', { 
+    type: 'robotLocationTracking', 
+    enabled: value, 
+    interval: settings.locationUpdateInterval,
+    target: ['RobotPosition.vue']
+  })
+}
+
+const handleLocationIntervalChange = (value) => {
+  console.log('위치 업데이트 간격 변경:', value)
+  emit('settings-saved', { 
+    type: 'locationUpdateInterval', 
+    value,
+    target: ['RobotPosition.vue']
+  })
+}
+
+const handleAutoLoadKakaoMapChange = (value) => {
+  console.log('카카오맵 자동 로드 설정 변경:', value)
+  emit('settings-saved', { 
+    type: 'autoLoadKakaoMap', 
+    value,
+    target: ['RobotPosition.vue']
+  })
+}
+
+const handleErrorLoggingChange = (value) => {
+  console.log('에러 로깅 설정 변경:', value)
+  emit('settings-saved', { 
+    type: 'detailedErrorLogging', 
+    value,
+    target: ['global']
+  })
+}
+
+const handleApiAutoRetryChange = (value) => {
+  console.log('API 재시도 설정 변경:', value)
+  emit('settings-saved', { 
+    type: 'apiAutoRetry', 
+    enabled: value, 
+    maxCount: settings.maxApiRetryCount,
+    target: ['global']
+  })
+}
+
+const handleApiRetryCountChange = (value) => {
+  console.log('API 재시도 횟수 변경:', value)
+  emit('settings-saved', { 
+    type: 'maxApiRetryCount', 
+    value,
+    target: ['global']
+  })
+}
+
+const handleSessionTimeoutChange = (value) => {
+  console.log('세션 타임아웃 변경:', value)
+  emit('settings-saved', { 
+    type: 'sessionTimeout', 
+    value,
+    target: ['global']
+  })
+}
+
 const closeModal = () => {
   isOpen.value = false
 }
 
 const saveSettings = () => {
-  // 설정 저장 로직
+  // 모든 설정을 한번에 저장
   console.log('설정 저장:', settings)
-  emit('settings-saved', settings)
+  emit('settings-saved', { 
+    type: 'all', 
+    settings: { ...settings },
+    target: ['all']
+  })
   closeModal()
 }
 
 const resetSettings = () => {
-  // 기본값으로 초기화
+  // 기본값으로 초기화 - 실제 컴포넌트들의 현재 동작을 반영
   Object.assign(settings, {
-    language: '한국어',
-    timezone: 'Asia/Seoul',
-    autoRefresh: true,
-    emailNotifications: true,
-    robotStatusNotifications: true,
-    systemLogNotifications: false,
-    soundNotifications: true,
-    theme: '다크',
-    animations: true,
-    compactMode: false,
-    twoFactorAuth: false,
-    sessionTimeout: '30분',
-    loginNotifications: true
+    logAutoRefresh: true,
+    logRefreshInterval: 10000,
+    robotStatusAutoRefresh: true,
+    robotStatusRefreshInterval: 10000,
+    autoStreaming: true,
+    showConnectionStatus: true,
+    autoReconnect: true,
+    maxReconnectAttempts: 5,
+    robotLocationTracking: true,
+    locationUpdateInterval: 5000,
+    autoLoadKakaoMap: true,
+    detailedErrorLogging: false,
+    apiAutoRetry: true,
+    maxApiRetryCount: 3,
+    sessionTimeout: 30
+  })
+  
+  console.log('설정 초기화됨')
+  emit('settings-saved', { 
+    type: 'reset', 
+    settings: { ...settings },
+    target: ['all']
   })
 }
 </script>
@@ -371,6 +632,7 @@ const resetSettings = () => {
   background-color: #2a2f3e;
   border-bottom: 1px solid #3a3f4e;
   padding: 20px 24px;
+  position: relative;
 }
 
 .settings-icon {
@@ -387,6 +649,9 @@ const resetSettings = () => {
 
 .close-btn {
   color: #8a92a6;
+  position: absolute;
+  top: 20px;
+  right: 24px;
 }
 
 .close-btn:hover {
@@ -507,5 +772,10 @@ const resetSettings = () => {
 
 :deep(.v-list-item:hover) {
   background-color: #2a2f3e;
+}
+
+/* 버튼 텍스트 가시성 개선 */
+:deep(.v-btn__content) {
+  color: #ffffff !important;
 }
 </style>

@@ -47,13 +47,23 @@
 
               <!-- 연결 상태 -->
               <div class="connection-status">
-            <v-chip 
-              :color="isStreamingConnected ? 'success' : 'error'"
-              size="small"
-            >
-              {{ isStreamingConnected ? '스트리밍 연결됨' : '스트리밍 연결 안됨' }}
-            </v-chip>
-          </div>
+                <div class="status-chips">
+                  <v-chip 
+                    :color="isStreamingConnected ? 'success' : 'error'"
+                    size="small"
+                    class="status-chip"
+                  >
+                    {{ isStreamingConnected ? '스트리밍 연결됨' : '스트리밍 연결 안됨' }}
+                  </v-chip>
+                  <v-chip 
+                    :color="isLocationTracking ? 'success' : 'error'"
+                    size="small"
+                    class="status-chip"
+                  >
+                    {{ isLocationTracking ? '위치 연결됨' : '위치 연결 안됨' }}
+                  </v-chip>
+                </div>
+              </div>
 
               <!-- 스트리밍 컨트롤 -->
               <div class="streaming-controls">
@@ -114,7 +124,7 @@
   
   <script setup>
   import { ref, onMounted, computed, watch, onUnmounted } from 'vue'
-  import { getRobotLocation } from '@/api/examples.js'
+import { useSettingsStore } from '../../stores/settingsStore'
   
   // Reactive data
 const loading = ref(false)
@@ -122,10 +132,13 @@ const selectedRobotId = ref(1) // 기본값을 1로 설정
 const map = ref(null)
 const robotMarker = ref(null)
 
+// 설정 스토어
+const settingsStore = useSettingsStore()
+
 // 로봇 위치 관련
 const robotLocation = ref(null)
-const locationUpdateInterval = ref(null)
 const isLocationTracking = ref(false)
+const locationConnections = ref(new Map()) // 각 로봇별 위치 SSE 연결 관리
 
 // 스트리밍 관련
 const streamingConnections = ref(new Map()) // 각 로봇별 스트리밍 SSE 연결 관리
@@ -140,7 +153,6 @@ const streamingLogs = ref([])
 // 재연결 관련
 let reconnectTimeout = null
 let reconnectAttempts = 0
-const maxReconnectAttempts = 5
 
   // Computed
   const robotOptions = computed(() => {
@@ -160,112 +172,201 @@ const maxReconnectAttempts = 5
 
   // Methods
 
-// 로봇 위치 조회 및 마커 업데이트
-const fetchRobotLocation = async () => {
-  try {
-    console.log(`로봇 ${selectedRobotId.value} 위치 조회 중...`)
-    
-    const response = await getRobotLocation(selectedRobotId.value)
-    
-    if (response.result === 'success' && response.data) {
-      const locationData = response.data
-      
-      // 위치 데이터가 유효한 경우에만 업데이트
-      if (locationData.locationAvailable && 
-          locationData.latitude && 
-          locationData.longitude) {
-        
-        robotLocation.value = locationData
-        updateRobotMarker(locationData)
-        console.log(`로봇 ${selectedRobotId.value} 위치 업데이트:`, locationData.locationDisplay)
-      } else {
-        console.log(`로봇 ${selectedRobotId.value} 위치 데이터 없음`)
-      }
-    } else {
-      console.error(`로봇 ${selectedRobotId.value} 위치 조회 실패:`, response)
-    }
-  } catch (error) {
-    console.error(`로봇 ${selectedRobotId.value} 위치 조회 오류:`, error)
-  }
-}
-
 // 로봇 마커 업데이트
 const updateRobotMarker = (locationData) => {
   if (!map.value || !locationData) {
-    return
-  }
+      return
+    }
 
-  const position = new window.kakao.maps.LatLng(
+    const position = new window.kakao.maps.LatLng(
     locationData.latitude,
     locationData.longitude
-  )
+    )
 
-  // 기존 마커 제거
-  if (robotMarker.value) {
-    robotMarker.value.setMap(null)
-  }
+    // 기존 마커 제거
+    if (robotMarker.value) {
+      robotMarker.value.setMap(null)
+    }
 
   // 로봇 모양 마커 이미지 생성 (SVG 기반)
-  const markerImage = new window.kakao.maps.MarkerImage(
+    const markerImage = new window.kakao.maps.MarkerImage(
     'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHZpZXdCb3g9IjAgMCAzMiAzMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTE2IDJDNi40OCAyIDIgNi40OCAyIDEyQzIgMTcuNTIgNi40OCAyMiAxNiAyMkMzMC41MiAyMiAzMiAxNy41MiAzMiAxMkMzMiA2LjQ4IDMwLjUyIDIgMTYgMloiIGZpbGw9IiMzYTU3ZTgiLz4KPHBhdGggZD0iTTE2IDZDNi40OCA2IDIgMTAuNDggMiAxNkMyIDIxLjUyIDYuNDggMjYgMTYgMjZDMjYuNTIgMjYgMzIgMjEuNTIgMzIgMTZDMzIgMTAuNDggMjYuNTIgNiAxNiA2WiIgZmlsbD0iIzNhNTdlOCIgZmlsbC1vcGFjaXR5PSIwLjMiLz4KPHBhdGggZD0iTTEyIDEwQzEwLjkgMTAgMTAgMTAuOSAxMCAxMkMxMCAxMy4xIDEwLjkgMTQgMTIgMTRDMTMuMSAxNCAxNCAxMy4xIDE0IDEyQzE0IDEwLjkgMTMuMSAxMCAxMiAxMFoiIGZpbGw9IiNmZmZmZmYiLz4KPHBhdGggZD0iTTIwIDEwQzE4LjkgMTAgMTggMTAuOSAxOCAxMkMxOCAxMy4xIDE4LjkgMTQgMjAgMTRDMjEuMSAxNCAyMiAxMy4xIDIyIDEyQzIyIDEwLjkgMjEuMSAxMCAyMCAxMFoiIGZpbGw9IiNmZmZmZmYiLz4KPHBhdGggZD0iTTE2IDIyQzE0LjkgMjIgMTQgMjEuMSAxNCAyMEgxOEMxOCAyMS4xIDE3LjEgMjIgMTYgMjJaIiBmaWxsPSIjZmZmZmZmIi8+Cjwvc3ZnPgo=',
     new window.kakao.maps.Size(32, 32)
-  )
+    )
 
   // 새 마커 생성
-  robotMarker.value = new window.kakao.maps.Marker({
-    position: position,
-    map: map.value,
-    image: markerImage
-  })
+    robotMarker.value = new window.kakao.maps.Marker({
+      position: position,
+      map: map.value,
+      image: markerImage
+    })
 
-  // 마커 클릭 시 정보창 표시
-  const infowindow = new window.kakao.maps.InfoWindow({
-    content: `
+    // 마커 클릭 시 정보창 표시
+    const infowindow = new window.kakao.maps.InfoWindow({
+      content: `
       <div style="padding: 16px; min-width: 200px; border-radius: 8px; background-color: #222738; color: #ffffff;">
-        <h3 style="margin: 0 0 8px 0; color: #3a57e8; font-size: 16px;">${locationData.code}</h3>
-        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">상태: ${locationData.statusDisplayName}</p>
-        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">위치: ${locationData.locationDisplay}</p>
-        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">마지막 업데이트: ${formatLastUpdated(locationData.lastUpdated)}</p>
-        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">온라인: ${locationData.online ? '연결됨' : '연결 안됨'}</p>
-      </div>
+        <h3 style="margin: 0 0 8px 0; color: #3a57e8; font-size: 16px;">로봇 ${locationData.id}</h3>
+        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">위도: ${locationData.latitude}</p>
+        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">경도: ${locationData.longitude}</p>
+        <p style="margin: 4px 0; color: #b6bace; font-size: 14px;">업데이트: ${formatLastUpdated(locationData.timestamp)}</p>
+        </div>
     `
-  })
+    })
 
-  window.kakao.maps.event.addListener(robotMarker.value, 'click', function() {
-    infowindow.open(map.value, robotMarker.value)
-  })
+    window.kakao.maps.event.addListener(robotMarker.value, 'click', function() {
+      infowindow.open(map.value, robotMarker.value)
+    })
 
-  // 지도 중심을 로봇 위치로 이동
-  map.value.setCenter(position)
-}
-
-// 위치 추적 시작
-const startLocationTracking = () => {
-  if (locationUpdateInterval.value) {
-    clearInterval(locationUpdateInterval.value)
+    // 지도 중심을 로봇 위치로 이동
+    map.value.setCenter(position)
   }
-  
-  isLocationTracking.value = true
-  console.log(`로봇 ${selectedRobotId.value} 위치 추적 시작`)
-  
-  // 즉시 첫 번째 위치 조회
-  fetchRobotLocation()
-  
-  // 5초마다 위치 조회
-  locationUpdateInterval.value = setInterval(() => {
-    fetchRobotLocation()
-  }, 5000)
+
+// 위치 추적 시작 (SSE 기반)
+const startLocationTracking = () => {
+  if (settingsStore.settings.robotLocationTracking) {
+    isLocationTracking.value = true
+    console.log(`로봇 위치 추적 시작 (SSE)`)
+    
+    // 모든 로봇에 대한 위치 SSE 연결 시작
+    startAllLocationConnections()
+  }
 }
 
 // 위치 추적 중지
 const stopLocationTracking = () => {
-  if (locationUpdateInterval.value) {
-    clearInterval(locationUpdateInterval.value)
-    locationUpdateInterval.value = null
-  }
+  // 모든 위치 SSE 연결 중지
+  stopAllLocationConnections()
   
   isLocationTracking.value = false
   console.log('위치 추적 중지')
+}
+
+// 모든 로봇에 대한 위치 SSE 연결 시작
+const startAllLocationConnections = () => {
+  try {
+    console.log('모든 로봇 위치 SSE 연결 시작...')
+    
+    // 기본 로봇 ID들 (1, 2, 3)
+    const robotIds = [1, 2, 3]
+    
+    robotIds.forEach(robotId => {
+      startRobotLocationConnection(robotId)
+    })
+    
+  } catch (error) {
+    console.error('로봇 위치 연결 시작 실패:', error)
+  }
+}
+
+// 특정 로봇에 대한 위치 SSE 연결 시작
+const startRobotLocationConnection = (robotId) => {
+  try {
+    console.log(`로봇 ${robotId} 위치 SSE 연결 시작...`)
+    
+    // 기존 연결이 있으면 닫기
+    if (locationConnections.value.has(robotId)) {
+      locationConnections.value.get(robotId).close()
+    }
+    
+    // SSE 연결 생성
+    const eventSource = new EventSource(`/api/v1/streaming/location/subscribe/${robotId}`)
+    
+    // 연결 성공
+    eventSource.onopen = (event) => {
+      console.log(`로봇 ${robotId} 위치 SSE 연결 성공`)
+    }
+    
+    // robotLocation 이벤트 수신
+    eventSource.addEventListener('robotLocation', (event) => {
+      handleRobotLocation(event, robotId)
+    })
+
+    // robotStreamingImage 이벤트 수신 (위치 연결에서도 스트리밍 데이터 처리)
+    eventSource.addEventListener('robotStreamingImage', (event) => {
+      handleRobotStreamingImage(event, robotId)
+    })
+
+    // 일반 메시지 수신
+    eventSource.onmessage = (event) => {
+      console.log(`로봇 ${robotId} 위치 일반 메시지 수신:`, event.data)
+    }
+    
+    // 에러 처리
+    eventSource.onerror = (event) => {
+      console.error(`로봇 ${robotId} 위치 SSE 연결 오류:`, event)
+      
+      // 자동 재연결 시도
+      if (settingsStore.settings.autoReconnect && 
+          (settingsStore.settings.maxReconnectAttempts === -1 || reconnectAttempts < settingsStore.settings.maxReconnectAttempts)) {
+        reconnectAttempts++
+        const maxAttempts = settingsStore.settings.maxReconnectAttempts === -1 ? '무제한' : settingsStore.settings.maxReconnectAttempts
+        console.log(`로봇 ${robotId} 위치 재연결 시도 ${reconnectAttempts}/${maxAttempts}`)
+        
+        reconnectTimeout = setTimeout(() => {
+          startRobotLocationConnection(robotId)
+        }, 5000) // 5초 후 재연결
+      } else {
+        console.error(`로봇 ${robotId} 위치 최대 재연결 시도 횟수 초과`)
+      }
+    }
+    
+    // 연결 저장
+    locationConnections.value.set(robotId, eventSource)
+    
+  } catch (error) {
+    console.error(`로봇 ${robotId} 위치 SSE 연결 시작 실패:`, error)
+  }
+}
+
+// robotLocation 이벤트 핸들러
+const handleRobotLocation = (event, robotId) => {
+  try {
+    console.log(`로봇 ${robotId} 위치 데이터 수신:`, event.data)
+    
+    const locationData = JSON.parse(event.data)
+    console.log(`로봇 ${robotId} 파싱된 위치 데이터:`, locationData)
+    
+    // 필수 필드 확인 (robotId 필드명 확인)
+    if (locationData.latitude && locationData.longitude && (locationData.id || locationData.robotId)) {
+      // robotId 필드명 통일
+      const robotIdFromData = locationData.robotId || locationData.id
+      console.log(`로봇 ${robotId} 데이터에서 추출된 robotId:`, robotIdFromData, `현재 선택된 로봇:`, selectedRobotId.value)
+      
+      // 현재 선택된 로봇이면 마커 업데이트
+      if (robotIdFromData === selectedRobotId.value) {
+        // 데이터 구조 통일
+        const normalizedData = {
+          id: robotIdFromData,
+          latitude: locationData.latitude,
+          longitude: locationData.longitude,
+          timestamp: locationData.timestamp
+        }
+        
+        robotLocation.value = normalizedData
+        updateRobotMarker(normalizedData)
+        console.log(`로봇 ${robotIdFromData} 위치 업데이트 완료: ${locationData.latitude}, ${locationData.longitude}`)
+      } else {
+        console.log(`로봇 ${robotIdFromData} 위치 데이터 수신됨 (현재 선택된 로봇 ${selectedRobotId.value}이 아님)`)
+      }
+    } else {
+      console.warn(`로봇 ${robotId} 위치 데이터 형식 오류:`, locationData)
+      console.warn(`필수 필드 확인 - latitude: ${locationData.latitude}, longitude: ${locationData.longitude}, id: ${locationData.id}, robotId: ${locationData.robotId}`)
+    }
+    
+  } catch (error) {
+    console.error(`로봇 ${robotId} 위치 데이터 처리 실패:`, error)
+    console.error(`원본 데이터:`, event.data)
+  }
+}
+
+// 모든 로봇 위치 SSE 연결 중지
+const stopAllLocationConnections = () => {
+  locationConnections.value.forEach((connection, robotId) => {
+    connection.close()
+    console.log(`로봇 ${robotId} 위치 SSE 연결 중지`)
+  })
+  locationConnections.value.clear()
+  console.log('모든 로봇 위치 SSE 연결 중지')
 }
 
 // 모든 로봇에 대한 스트리밍 SSE 연결 시작
@@ -312,6 +413,11 @@ const startRobotStreamingConnection = (robotId) => {
       handleRobotStreamingImage(event, robotId)
     })
 
+    // robotLocation 이벤트 수신 (스트리밍 연결에서도 위치 데이터 처리)
+    eventSource.addEventListener('robotLocation', (event) => {
+      handleRobotLocation(event, robotId)
+    })
+
     // 일반 메시지 수신
     eventSource.onmessage = (event) => {
       console.log(`로봇 ${robotId} 일반 메시지 수신:`, event.data)
@@ -324,9 +430,11 @@ const startRobotStreamingConnection = (robotId) => {
       addStreamingLog('error', `로봇 ${robotId} 스트리밍 연결 오류`)
       
       // 자동 재연결 시도
-      if (reconnectAttempts < maxReconnectAttempts) {
+      if (settingsStore.settings.autoReconnect && 
+          (settingsStore.settings.maxReconnectAttempts === -1 || reconnectAttempts < settingsStore.settings.maxReconnectAttempts)) {
         reconnectAttempts++
-        addStreamingLog('warning', `로봇 ${robotId} 재연결 시도 ${reconnectAttempts}/${maxReconnectAttempts}`)
+        const maxAttempts = settingsStore.settings.maxReconnectAttempts === -1 ? '무제한' : settingsStore.settings.maxReconnectAttempts
+        addStreamingLog('warning', `로봇 ${robotId} 재연결 시도 ${reconnectAttempts}/${maxAttempts}`)
         
         reconnectTimeout = setTimeout(() => {
           startRobotStreamingConnection(robotId)
@@ -349,9 +457,6 @@ const onRobotChange = (robotId) => {
   if (robotId) {
     console.log(`로봇 ${robotId} 선택됨`)
     addStreamingLog('info', `로봇 ${robotId} 선택됨`)
-    
-    // 위치 추적 재시작
-    startLocationTracking()
     
     // 저장된 스트리밍 데이터에서 해당 로봇의 이미지 가져오기
     const robotData = streamingData.value.get(robotId)
@@ -376,8 +481,9 @@ const refreshStreamingConnections = () => {
   stopAllStreamingConnections()
   startAllStreamingConnections()
   
-  // 위치 추적도 재시작
-  startLocationTracking()
+  // 위치 SSE 연결도 재시작
+  stopAllLocationConnections()
+  startAllLocationConnections()
 }
 
 // 모든 로봇 스트리밍 SSE 연결 중지
@@ -434,9 +540,10 @@ const stopStreaming = () => {
 const handleRobotStreamingImage = (event, robotId) => {
   try {
     let imageUrl = null
+    console.log(`로봇 ${robotId} 스트리밍 이미지 데이터 수신:`, event.data.substring(0, 100) + '...')
 
     if (event.data.startsWith('image/jpg;base64,') || event.data.startsWith('image/jpeg;base64,')) {
-      // Base64 → Blob 변환
+      // Base64 → Blob 변환 (MIME 타입 포함)
       const base64Data = event.data.replace(/^image\/[^;]+;base64,/, '')
       const byteCharacters = atob(base64Data)
       const byteArray = Uint8Array.from(byteCharacters, c => c.charCodeAt(0))
@@ -445,6 +552,18 @@ const handleRobotStreamingImage = (event, robotId) => {
     } else if (event.data.startsWith('http')) {
       // 이미지 URL 그대로 오는 경우
       imageUrl = event.data
+    } else if (event.data.startsWith('/9j/') || event.data.startsWith('iVBORw0KGgo')) {
+      // 순수 Base64 데이터 (MIME 타입 없음) - JPEG 또는 PNG
+      try {
+        const byteCharacters = atob(event.data)
+        const byteArray = Uint8Array.from(byteCharacters, c => c.charCodeAt(0))
+        // JPEG 시그니처 확인 (/9j/로 시작)
+        const isJPEG = event.data.startsWith('/9j/')
+        const blob = new Blob([byteArray], { type: isJPEG ? 'image/jpeg' : 'image/png' })
+        imageUrl = URL.createObjectURL(blob)
+      } catch (e) {
+        addStreamingLog('error', `Base64 디코딩 실패: ${e.message}`)
+      }
     } else {
       // JSON 포맷 처리
       try {
@@ -480,10 +599,14 @@ const handleRobotStreamingImage = (event, robotId) => {
       })
       
       addStreamingLog('success', `로봇 ${robotId} 스트리밍 이미지 갱신 완료`)
+      console.log(`로봇 ${robotId} 스트리밍 이미지 처리 완료`)
+    } else {
+      addStreamingLog('warning', `로봇 ${robotId} 이미지 URL 생성 실패`)
     }
 
   } catch (error) {
     addStreamingLog('error', `이미지 처리 실패: ${error.message}`)
+    console.error(`로봇 ${robotId} 이미지 처리 오류:`, error)
   }
 
   updateStreamingLastUpdate()
@@ -546,18 +669,23 @@ const formatLastUpdated = (dateString) => {
 }
 
   // 카카오맵 초기화
-  const initKakaoMap = () => {
-    if (window.kakao && window.kakao.maps) {
-      const container = document.getElementById('map')
-      const options = {
-        center: new window.kakao.maps.LatLng(37.5565, 126.972), // 서울 시청 근처
-        level: 3
-      }
-      
-      map.value = new window.kakao.maps.Map(container, options)
-      console.log('카카오맵 초기화 완료')
-    }
+const initKakaoMap = () => {
+  if (!settingsStore.settings.autoLoadKakaoMap) {
+    console.log('카카오맵 자동 로드가 비활성화되어 있습니다.')
+    return
   }
+  
+  if (window.kakao && window.kakao.maps) {
+    const container = document.getElementById('map')
+    const options = {
+      center: new window.kakao.maps.LatLng(37.5565, 126.972), // 서울 시청 근처
+      level: 3
+    }
+    
+    map.value = new window.kakao.maps.Map(container, options)
+    console.log('카카오맵 초기화 완료')
+  }
+}
 
   // 카카오맵 스크립트 로드
   const loadKakaoMapScript = () => {
@@ -566,17 +694,45 @@ const formatLastUpdated = (dateString) => {
     script.onload = () => {
       window.kakao.maps.load(() => {
         initKakaoMap()
-        // 맵 초기화 후 위치 추적 시작
-        startLocationTracking()
       })
     }
     document.head.appendChild(script)
   }
 
-  // Lifecycle
+  // 설정 변경 감지
+watch(() => settingsStore.settings.robotLocationTracking, (newValue) => {
+  if (newValue) {
+    startLocationTracking()
+  } else {
+    stopLocationTracking()
+  }
+})
+
+watch(() => settingsStore.settings.autoLoadKakaoMap, (newValue) => {
+  if (newValue && !map.value) {
+    loadKakaoMapScript()
+  }
+})
+
+watch(() => settingsStore.settings.autoStreaming, (newValue) => {
+  if (newValue) {
+    startAllStreamingConnections()
+  } else {
+    stopAllStreamingConnections()
+  }
+})
+
+// Lifecycle
 onMounted(() => {
-  loadKakaoMapScript()
-  startAllStreamingConnections()
+  if (settingsStore.settings.autoLoadKakaoMap) {
+    loadKakaoMapScript()
+  }
+  if (settingsStore.settings.autoStreaming) {
+    startAllStreamingConnections()
+  }
+  if (settingsStore.settings.robotLocationTracking) {
+    startLocationTracking()
+  }
 })
 
 onUnmounted(() => {
@@ -700,6 +856,17 @@ onUnmounted(() => {
     justify-content: center;
   }
 
+  .status-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .status-chip {
+    margin: 2px;
+  }
+
   /* 스트리밍 컨트롤 */
   .streaming-controls {
     display: flex;
@@ -748,7 +915,7 @@ onUnmounted(() => {
   .no-image {
     flex: 1;
     display: flex;
-    flex-direction: column;
+      flex-direction: column;
     align-items: center;
     justify-content: center;
     background-color: #222738;
@@ -781,7 +948,7 @@ onUnmounted(() => {
 
   /* 카카오맵 */
   .kakao-map {
-    width: 100%;
+      width: 100%;
     height: 100%;
   }
 
@@ -805,6 +972,6 @@ onUnmounted(() => {
 
     .streaming-controls {
       flex-direction: column;
-    }
+     }
   }
   </style>

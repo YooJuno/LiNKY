@@ -218,12 +218,13 @@
   </template>
   
   <script setup>
-  import { ref, onMounted, onUnmounted, computed } from 'vue'
+  import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BarChart from '../chart/BarChart.vue'
 import ChatModal from '../modal/ChatModal.vue'
 import ChatCard from '../parts/ChatCard.vue'
 import { getLogs, getRobotList } from '../../api/examples'
+import { useSettingsStore } from '../../stores/settingsStore'
   const router = useRouter()
   
   // Reactive data
@@ -400,26 +401,55 @@ const formatLogDate = (dateString) => {
   }
 }
 
+// 자동 새로고침 시작 함수
+const startAutoRefresh = () => {
+  if (logInterval) {
+    clearInterval(logInterval)
+  }
+  
+  if (settingsStore.settings.logAutoRefresh) {
+    logInterval = setInterval(() => {
+      console.log(`🔄 ${settingsStore.settings.logRefreshInterval / 1000}초마다 로그 데이터 자동 업데이트...`)
+      fetchRecentLogs()
+      fetchRobotList()
+    }, settingsStore.settings.logRefreshInterval)
+  }
+}
+
+// 자동 새로고침 중지 함수
+const stopAutoRefresh = () => {
+  if (logInterval) {
+    clearInterval(logInterval)
+    logInterval = null
+  }
+}
+
+// 설정 변경 감지
+watch(() => settingsStore.settings.logAutoRefresh, (newValue) => {
+  if (newValue) {
+    startAutoRefresh()
+  } else {
+    stopAutoRefresh()
+  }
+})
+
+watch(() => settingsStore.settings.logRefreshInterval, (newValue) => {
+  if (settingsStore.settings.logAutoRefresh) {
+    startAutoRefresh()
+  }
+})
+
 // 컴포넌트 마운트 시 로그 데이터 조회 및 자동 업데이트 시작
 onMounted(() => {
   fetchRecentLogs()
   fetchRobotList()
-  
-  // 10초마다 자동으로 로그 데이터 업데이트
-  logInterval = setInterval(() => {
-    console.log('🔄 10초마다 로그 데이터 자동 업데이트...')
-    fetchRecentLogs()
-    fetchRobotList()
-  }, 10000) // 10초 = 10000ms
+  startAutoRefresh()
 })
 
 // 컴포넌트 언마운트 시 인터벌 정리
 onUnmounted(() => {
-  if (logInterval) {
-    clearInterval(logInterval)
-    logInterval = null
-    console.log('🧹 로그 자동 업데이트 인터벌 정리 완료')
-  }
+  stopAutoRefresh()
+  console.log('🧹 로그 자동 업데이트 인터벌 정리 완료')
 })
 
   
