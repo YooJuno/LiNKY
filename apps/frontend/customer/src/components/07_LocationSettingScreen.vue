@@ -13,28 +13,27 @@
       <div id="map" class="map-container"></div>
     </div>
 
-         <!-- 주소 섹션 -->
-     <div class="address-section">
-       <div class="address-box">
-         <div class="address-text">{{ currentAddress }}</div>
-       </div>
-       
-       <button class="confirm-button" @click="confirmLocation">
-         이 위치로 주소 설정
-       </button>
-     </div>
+    <!-- 주소 섹션 -->
+    <div class="address-section">
+      <div class="address-box">
+        <div class="address-text">{{ currentAddress }}</div>
+      </div>
+      
+      <button class="confirm-button" @click="confirmLocation">
+        이 위치로 주소 설정
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useAppStore } from '../stores/appStore'
-import { api, setOrderLocation } from '../config/api'
+import { setOrderLocation } from '../config/api'
 
 const appStore = useAppStore()
 const { 
   goToDeliveryTracking, 
-  startLocationSSE,
   parseUrlParameters
 } = appStore
 
@@ -53,9 +52,6 @@ const marker = ref(null)
 const customOverlay = ref(null)
 const capturedFaceImage = ref('') // 촬영된 얼굴 이미지
 
-// SSE 연결 관련
-const robotMarker = ref(null) // 로봇 마커
-
 // URL에서 파라미터 가져오기
 const getOrderId = () => {
   // orderId가 없으면 에러
@@ -65,94 +61,6 @@ const getOrderId = () => {
   }
   
   return appStore.orderId
-}
-
-// 로봇 위치 정보 SSE 연결 시작
-const startRobotLocationTracking = () => {
-  console.log('🚀 startRobotLocationTracking 함수 시작')
-  console.log('🔍 robotId 확인:', appStore.robotId)
-  
-  if (!appStore.robotId || appStore.robotId === '') {
-    console.warn('❌ robotId가 없어서 로봇 위치 추적을 시작할 수 없습니다.')
-    console.warn('❌ robotId:', appStore.robotId)
-    return
-  }
-  
-  try {
-    console.log('🚀 로봇 위치 추적 SSE 연결 시작...')
-    console.log('📍 robotId:', appStore.robotId)
-    
-    // useAppStore의 startLocationSSE 사용
-    startLocationSSE(appStore.robotId)
-    
-    // SSE 연결 상태 확인 (잠시 대기 후)
-    setTimeout(() => {
-      if (appStore.locationEventSource) {
-        console.log('✅ SSE 연결 성공! locationEventSource:', appStore.locationEventSource)
-        console.log('✅ SSE readyState:', appStore.locationEventSource.readyState)
-      } else {
-        console.warn('⚠️ SSE 연결 실패 - locationEventSource가 null입니다')
-        console.warn('⚠️ 로컬 테스트 중이라면 백엔드 서버가 실행되지 않았을 수 있습니다')
-        console.warn('⚠️ 실제 배포 환경에서는 정상적으로 작동할 것입니다')
-      }
-    }, 1000)
-    
-    console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료') 
-    
-  } catch (err) {
-    console.error('📍 로봇 위치 추적 시작 실패:', err.message)
-    console.error('📍 에러 상세:', err)
-  }
-}
-
-// 지도에 로봇 마커 업데이트
-const updateRobotMarkerOnMap = () => {
-  if (!map.value || !appStore.robotPosition.latitude || !appStore.robotPosition.longitude) {
-    return
-  }
-  
-  try {
-    const newPosition = new window.kakao.maps.LatLng(
-      appStore.robotPosition.latitude, 
-      appStore.robotPosition.longitude
-    )
-    
-    // 기존 로봇 마커가 있으면 제거
-    if (robotMarker.value) {
-      robotMarker.value.setMap(null)
-    }
-    
-    // 새 로봇 마커 생성
-    robotMarker.value = new window.kakao.maps.Marker({
-      position: newPosition,
-      map: map.value,
-      title: 'LiNKY 로봇',
-      image: new window.kakao.maps.MarkerImage(
-        'https://via.placeholder.com/40x40/7C3AED/FFFFFF?text=🤖',
-        new window.kakao.maps.Size(40, 40)
-      )
-    })
-    
-    console.log('✅ 로봇 마커 업데이트 완료:', appStore.robotPosition)
-    
-  } catch (error) {
-    console.error('❌ 로봇 마커 업데이트 실패:', error)
-  }
-}
-
-// SSE 연결 중지
-const stopRobotLocationTracking = () => {
-  if (appStore.locationEventSource) {
-    appStore.locationEventSource.close()
-    appStore.locationEventSource = null
-  }
-  
-  if (robotMarker.value) {
-    robotMarker.value.setMap(null)
-    robotMarker.value = null
-  }
-  
-  console.log('📍 로봇 위치 추적 중지됨')
 }
 
 const confirmLocation = async () => {
@@ -167,31 +75,13 @@ const confirmLocation = async () => {
   console.log('useAppStore에 저장된 위치:', appStore.deliveryLocation)
   console.log('useAppStore에 저장된 주소:', appStore.deliveryAddress)
   
-  // 위치 동의 버튼 클릭 시 로봇 위치 추적 SSE 시작
-  console.log('🚀 위치 동의 버튼 클릭, 로봇 위치 추적 SSE 시작')
-  console.log('🔍 startRobotLocationTracking 호출 전 locationEventSource:', appStore.locationEventSource)
-  console.log('🔍 robotId 확인:', appStore.robotId)
-  console.log('🔍 robotId 타입:', typeof appStore.robotId)
-  
-  startRobotLocationTracking()
-  
-  console.log('🔍 startRobotLocationTracking 호출 후 locationEventSource:', appStore.locationEventSource)
-  console.log('🔍 useAppStore robotPosition:', appStore.robotPosition)
-  
-  // SSE 연결 상태 확인
-  if (appStore.locationEventSource) {
-    console.log('✅ SSE 연결 성공! readyState:', appStore.locationEventSource.readyState)
-  } else {
-    console.error('❌ SSE 연결 실패! locationEventSource가 null입니다.')
-  }
-  
-  // 즉시 다음 화면으로 이동 (백엔드 전송 기다리지 않음)
+  // 즉시 다음 화면으로 이동
   console.log('즉시 배송진행 화면으로 이동')
   goToDeliveryTracking()
   
-  // 백그라운드로 위치 정보 전송 (백그라운드에서)
-  const currentOrderId = getOrderId() // useAppStore에서 가져온 주문번호
-  const currentRobotId = appStore.robotId // useAppStore에서 가져온 로봇 ID
+  // 백그라운드로 위치 정보 전송
+  const currentOrderId = getOrderId()
+  const currentRobotId = appStore.robotId
   
   // 필수 파라미터 검증
   if (!currentRobotId) {
@@ -205,7 +95,7 @@ const confirmLocation = async () => {
   try {
     const result = await setOrderLocation(currentOrderId, {
       orderId: parseInt(currentOrderId), 
-      robotId: parseInt(currentRobotId), // 실제 로봇 ID 사용
+      robotId: parseInt(currentRobotId),
       customerLatitude: currentLocation.value.latitude,
       customerLongitude: currentLocation.value.longitude
     })
@@ -316,7 +206,7 @@ const updateCustomMarker = (position) => {
           '<span style="font-size: 16px; color: white;">👤</span>'
         }
       </div>
-                          <!-- 내 위치 텍스트 -->
+      <!-- 내 위치 텍스트 -->
       <div style="
         position: absolute;
         top: 48px;
@@ -332,7 +222,7 @@ const updateCustomMarker = (position) => {
         z-index: 3;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
       ">
-                              내 위치
+        내 위치
       </div>
     </div>
   `
@@ -424,25 +314,98 @@ onMounted(async () => {
         // 드래그 가능한 마커 추가
         const markerPosition = new window.kakao.maps.LatLng(lat, lng)
           
-          // 커스텀 마커 HTML 생성 (핀 이미지 + 실제 얼굴 이미지 + LiNKY 텍스트)
-          console.log('지도 초기화 시 capturedFaceImage:', capturedFaceImage.value ? '있음' : '없음')
-          const markerContent = `
-            <div style="position: relative; display: inline-block; cursor: grab; user-select: none;" 
-                 onmousedown="this.style.cursor='grabbing'" 
-                 onmouseup="this.style.cursor='grab'"
-                 onmouseleave="this.style.cursor='grab'">
-              <div style="
-                width: 40px;
-                height: 40px;
-                position: relative;
-                z-index: 2;
-                filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
-                             ">
-                 <img src="${window.location.origin}/customer/image/pin.png" alt="핀" style="width: 100%; height: 100%; object-fit: contain;" />
-               </div>
+        // 커스텀 마커 HTML 생성 (핀 이미지 + 실제 얼굴 이미지 + LiNKY 텍스트)
+        console.log('지도 초기화 시 capturedFaceImage:', capturedFaceImage.value ? '있음' : '없음')
+        const markerContent = `
+          <div style="position: relative; display: inline-block; cursor: grab; user-select: none;" 
+               onmousedown="this.style.cursor='grabbing'" 
+               onmouseup="this.style.cursor='grab'"
+               onmouseleave="this.style.cursor='grab'">
+            <div style="
+              width: 40px;
+              height: 40px;
+              position: relative;
+              z-index: 2;
+              filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+            ">
+              <img src="${window.location.origin}/customer/image/pin.png" alt="핀" style="width: 100%; height: 100%; object-fit: contain;" />
+            </div>
+            <div style="
+              position: absolute;
+              top: 35px;
+              left: 50%;
+              transform: translateX(-50%);
+              width: 32px;
+              height: 32px;
+              border-radius: 50%;
+              border: 3px solid white;
+              box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+              overflow: hidden;
+              background: #7C3AED;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              z-index: 1;
+            ">
+              ${capturedFaceImage.value ? 
+                `<img src="${capturedFaceImage.value}" alt="얼굴" style="width: 100%; height: 100%; object-fit: cover;" />` : 
+                '<span style="font-size: 16px; color: white;">👤</span>'
+              }
+            </div>
+            <!-- 만날 위치 텍스트 -->
+            <div style="
+              position: absolute;
+              top: 75px;
+              left: 50%;
+              transform: translateX(-50%);
+              background: rgba(0, 0, 0, 0.8);
+              color: white;
+              padding: 4px 8px;
+              border-radius: 6px;
+              font-size: 12px;
+              font-weight: 600;
+              white-space: nowrap;
+              z-index: 3;
+              box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            ">
+              만날 위치
+            </div>
+          </div>
+        `
+          
+        // 드래그 가능한 마커 생성 (커스텀 이미지 사용)
+        const markerInstance = new window.kakao.maps.Marker({
+          position: markerPosition,
+          draggable: true,
+          map: mapInstance,
+          image: new window.kakao.maps.MarkerImage(
+            `${window.location.origin}/customer/image/pin.png`,
+            new window.kakao.maps.Size(40, 40)
+          )
+        })
+        
+        marker.value = markerInstance
+        
+        // 마커 드래그 이벤트 리스너
+        window.kakao.maps.event.addListener(markerInstance, 'dragend', function() {
+          const position = markerInstance.getPosition()
+          const lat = position.getLat()
+          const lng = position.getLng()
+          
+          console.log('마커 드래그 완료:', lat, lng)
+          overlayInstance.setPosition(position)
+          updateLocationAndAddress(lat, lng)
+        })
+        
+        // 커스텀 오버레이로 얼굴 이미지와 내 위치 텍스트 표시
+        console.log('커스텀 오버레이 생성 시 capturedFaceImage:', capturedFaceImage.value ? '있음' : '없음')
+        const overlayInstance = new window.kakao.maps.CustomOverlay({
+          position: markerPosition,
+          content: `
+            <div style="position: relative;">
               <div style="
                 position: absolute;
-                top: 35px;
+                top: 8px;
                 left: 50%;
                 transform: translateX(-50%);
                 width: 32px;
@@ -462,135 +425,60 @@ onMounted(async () => {
                   '<span style="font-size: 16px; color: white;">👤</span>'
                 }
               </div>
-                             <!-- 만날 위치 텍스트 -->
-               <div style="
-                 position: absolute;
-                 top: 75px;
-                 left: 50%;
-                 transform: translateX(-50%);
-                 background: rgba(0, 0, 0, 0.8);
-                 color: white;
-                 padding: 4px 8px;
-                 border-radius: 6px;
-                 font-size: 12px;
-                 font-weight: 600;
-                 white-space: nowrap;
-                 z-index: 3;
-                 box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-               ">
-                 만날 위치
-               </div>
+              <!-- 내 위치 텍스트 -->
+              <div style="
+                position: absolute;
+                top: 48px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: rgba(0, 0, 0, 0.8);
+                color: white;
+                padding: 4px 8px;
+                border-radius: 6px;
+                font-size: 12px;
+                font-weight: 600;
+                white-space: nowrap;
+                z-index: 3;
+                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+              ">
+                내 위치
+              </div>
             </div>
-          `
-          
-                    // 드래그 가능한 마커 생성 (커스텀 이미지 사용)
-          const markerInstance = new window.kakao.maps.Marker({
-            position: markerPosition,
-            draggable: true,
-            map: mapInstance,
-            image: new window.kakao.maps.MarkerImage(
-              `${window.location.origin}/customer/image/pin.png`,
-              new window.kakao.maps.Size(40, 40)
-            )
-          })
-          
-          marker.value = markerInstance
-          
-          // 마커 드래그 이벤트 리스너
-          window.kakao.maps.event.addListener(markerInstance, 'dragend', function() {
-            const position = markerInstance.getPosition()
-            const lat = position.getLat()
-            const lng = position.getLng()
-            
-            console.log('마커 드래그 완료:', lat, lng)
-            overlayInstance.setPosition(position)
-            updateLocationAndAddress(lat, lng)
-          })
-          
-                                                                                       // 커스텀 오버레이로 얼굴 이미지와 내 위치 텍스트 표시
-             console.log('커스텀 오버레이 생성 시 capturedFaceImage:', capturedFaceImage.value ? '있음' : '없음')
-             const overlayInstance = new window.kakao.maps.CustomOverlay({
-               position: markerPosition,
-               content: `
-                 <div style="position: relative;">
-                   <div style="
-                     position: absolute;
-                     top: 8px;
-                     left: 50%;
-                     transform: translateX(-50%);
-                     width: 32px;
-                     height: 32px;
-                     border-radius: 50%;
-                     border: 3px solid white;
-                     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-                     overflow: hidden;
-                     background: #7C3AED;
-                     display: flex;
-                     align-items: center;
-                     justify-content: center;
-                     z-index: 1;
-                   ">
-                     ${capturedFaceImage.value ? 
-                       `<img src="${capturedFaceImage.value}" alt="얼굴" style="width: 100%; height: 100%; object-fit: cover;" />` : 
-                       '<span style="font-size: 16px; color: white;">👤</span>'
-                     }
-                   </div>
-                   <!-- 내 위치 텍스트 -->
-                   <div style="
-                     position: absolute;
-                     top: 48px;
-                     left: 50%;
-                     transform: translateX(-50%);
-                     background: rgba(0, 0, 0, 0.8);
-                     color: white;
-                     padding: 4px 8px;
-                     border-radius: 6px;
-                     font-size: 12px;
-                     font-weight: 600;
-                     white-space: nowrap;
-                     z-index: 3;
-                     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-                   ">
-                     내 위치
-                   </div>
-                 </div>
-               `,
-               map: mapInstance,
-               yAnchor: 0
-             })
-          
-          customOverlay.value = overlayInstance
-          
-          // 지도 초기화 후 얼굴 이미지 다시 설정
-          if (capturedFaceImage.value) {
-            console.log('지도 초기화 후 얼굴 이미지 재설정')
-            setTimeout(() => {
-              const position = overlayInstance.getPosition()
-              updateCustomMarker(position)
-            }, 100)
-          }
+          `,
+          map: mapInstance,
+          yAnchor: 0
+        })
+        
+        customOverlay.value = overlayInstance
+        
+        // 지도 초기화 후 얼굴 이미지 다시 설정
+        if (capturedFaceImage.value) {
+          console.log('지도 초기화 후 얼굴 이미지 재설정')
+          setTimeout(() => {
+            const position = overlayInstance.getPosition()
+            updateCustomMarker(position)
+          }, 100)
+        }
          
-                   // 지도 클릭 이벤트 리스너 (마커를 클릭한 위치로 이동)
-          window.kakao.maps.event.addListener(mapInstance, 'click', function(mouseEvent) {
-            const position = mouseEvent.latLng
-            const lat = position.getLat()
-            const lng = position.getLng()
-            
-            console.log('지도 클릭:', lat, lng)
-            markerInstance.setPosition(position)
-            overlayInstance.setPosition(position)
-            updateLocationAndAddress(lat, lng)
-          })
+        // 지도 클릭 이벤트 리스너 (마커를 클릭한 위치로 이동)
+        window.kakao.maps.event.addListener(mapInstance, 'click', function(mouseEvent) {
+          const position = mouseEvent.latLng
+          const lat = position.getLat()
+          const lng = position.getLng()
           
-
-         
-         // 지도 로드 완료 후 컨테이너 스타일 조정
-         setTimeout(() => {
-           container.style.background = 'transparent'
-         }, 100)
-         
-         // 지도 초기화 완료 (SSE는 위치 동의 버튼 클릭 시 시작)
-         console.log('🎯 지도 초기화 완료')
+          console.log('지도 클릭:', lat, lng)
+          markerInstance.setPosition(position)
+          overlayInstance.setPosition(position)
+          updateLocationAndAddress(lat, lng)
+        })
+        
+        // 지도 로드 완료 후 컨테이너 스타일 조정
+        setTimeout(() => {
+          container.style.background = 'transparent'
+        }, 100)
+        
+        // 지도 초기화 완료
+        console.log('🎯 지도 초기화 완료')
         
       } catch (error) {
         console.error('카카오맵 초기화 실패:', error)
@@ -627,8 +515,7 @@ onMounted(async () => {
 
 // 컴포넌트 언마운트 시 정리
 onUnmounted(() => {
-  // 08에서 계속 위치를 받아야 하므로 여기서는 SSE를 끊지 않는다.
-  console.log('📍 LocationSettingScreen 언마운트, SSE 연결 유지 (08에서 계속 사용)')
+  console.log('📍 LocationSettingScreen 언마운트')
   
   // 이벤트 리스너 제거 (익명 함수는 제거할 수 없으므로 주석 처리)
   // window.removeEventListener('kakao-maps-loaded', initMap)
