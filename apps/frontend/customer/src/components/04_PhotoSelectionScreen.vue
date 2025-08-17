@@ -100,7 +100,7 @@
       <!-- 완료 상태 -->
       <div v-else class="completion-state">
         <div class="captured-image-container">
-          <img v-if="capturedImage" :src="capturedImage" alt="촬영된 사진" class="captured-image" />
+          <img v-if="appStore.capturedImage" :src="appStore.capturedImage" alt="촬영된 사진" class="captured-image" />
           <div v-else class="dog-emoji">🐕</div>
         </div>
         <h2 class="completion-text">얼굴 인식이 완료되었어요!</h2>
@@ -123,7 +123,8 @@ import { ref, watch } from 'vue'
 import { useAppStore } from '../stores/appStore'
 import { api, uploadFile } from '../config/api'
 
-const { goToCameraCapture, goToLocationSetting, capturedImage, orderCode } = useAppStore()
+const { goToCameraCapture, goToLocationSetting, orderCode } = useAppStore()
+const appStore = useAppStore()
 
 const fileInput = ref(null)
 const showFaceRecognitionModal = ref(false)
@@ -186,8 +187,8 @@ const handleFileSelect = async (event) => {
       })
       
       // useAppStore에 선택한 사진 저장 (즉시)
-      const { capturedImage: globalCapturedImage } = useAppStore()
-      globalCapturedImage.value = `data:image/jpeg;base64,${base64Image}`
+      const appStore = useAppStore()
+      appStore.capturedImage.value = `data:image/jpeg;base64,${base64Image}`
       console.log('useAppStore에 앨범 사진 저장 완료')
       
     } catch (error) {
@@ -257,10 +258,10 @@ const closeFaceRecognitionModal = () => {
 const handleNext = () => {
   // 모달에 표시된 이미지를 useAppStore에 저장 (이미 저장되어 있음)
   console.log('앨범 선택에서 다음 버튼 클릭')
-  console.log('현재 capturedImage:', capturedImage.value ? '있음' : '없음')
+  console.log('현재 capturedImage:', appStore.capturedImage ? '있음' : '없음')
   
   // 이미지가 저장되어 있는지 한 번 더 확인
-  if (capturedImage.value) {
+  if (appStore.capturedImage) {
     console.log('이미지가 저장되어 있음, 위치 설정 화면으로 이동')
   } else {
     console.warn('이미지가 저장되어 있지 않음!')
