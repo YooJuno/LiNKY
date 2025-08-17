@@ -21,4 +21,5 @@ public interface OrderRepository {
     int searchOrderCreateActivate(int robotId);
     void updateOrderStatusByorderId(List<OrderSummary> orderList);
     Order findByCode(String code);
+    long countAllOrders();
 }

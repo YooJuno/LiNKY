@@ -94,4 +94,8 @@
         WHERE code = #{code}
     </select>
 
+    <select id="countAllOrders" resultType="long">
+        SELECT COUNT(*) FROM orders
+    </select>
+
 </mapper>

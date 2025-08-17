@@ -107,9 +107,18 @@ public class ReviewServiceImpl implements ReviewService {
         ratingRangeCounts.put("4점", rawData.getRating4Count());
         ratingRangeCounts.put("5점", rawData.getRating5Count());
 
+        long totalOrders = orderRepository.countAllOrders();
+        long totalReviews = reviewRepository.countAllReviews();
+
+        log.info("리뷰 통계 조회 - 총 주문: {}, 총 리뷰: {}, 리뷰 비율: {}%",
+                totalOrders, totalReviews,
+                totalOrders > 0 ? String.format("%.2f", (double) totalReviews / totalOrders * 100) : "0.00");
+
         return new ReviewStatisticsResponseDto(
                 rawData.getAverageRating(),
-                ratingRangeCounts
+                ratingRangeCounts,
+                totalOrders,
+                totalReviews
         );
     }
 }
