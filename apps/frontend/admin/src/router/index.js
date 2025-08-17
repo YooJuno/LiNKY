@@ -80,6 +80,12 @@ const router = createRouter({
 
 // 라우터 가드 설정
 router.beforeEach((to, from, next) => {
+  console.log('라우터 가드 실행:',{
+    to: to.path,
+    toName: to.name,
+    isLoggedIn: isLoggedIn(),
+    isSessionExpired: isSessionExpired(),
+  })
   // 404 페이지는 인증 체크 없이 접근 가능
   if (to.name === 'NotFound') {
     next()

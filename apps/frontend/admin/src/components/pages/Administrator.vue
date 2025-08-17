@@ -133,7 +133,7 @@
                   <div class="rating-summary">
                     <div class="star-rating">
                       <v-icon class="star">mdi-star</v-icon>
-                      <span class="rating-value">4.1</span>
+                      <span class="rating-value">-</span>
                     </div>
                     <div class="rating-text">평균 별점</div>
                   </div>
@@ -142,22 +142,11 @@
                   <div class="reviews-preview">
                     <div class="preview-header">
                       <h4>최근 리뷰</h4>
-                      <span class="review-count">총 15개</span>
+                      <span class="review-count">총 0개</span>
                     </div>
                     <div class="preview-list">
-                      <div class="preview-item">
-                        <div class="preview-rating">
-                          <v-icon class="star small">mdi-star</v-icon>
-                          <span>5</span>
-                        </div>
-                        <div class="preview-content">정말 혁신적인 서비스네요! 배달도 빠르고...</div>
-                      </div>
-                      <div class="preview-item">
-                        <div class="preview-rating">
-                          <v-icon class="star small">mdi-star</v-icon>
-                          <span>3</span>
-                        </div>
-                        <div class="preview-content">배달은 됐지만 로봇이 약간 소음이...</div>
+                      <div class="no-reviews">
+                        <span>리뷰 데이터가 없습니다.</span>
                       </div>
                     </div>
                   </div>
@@ -237,10 +226,9 @@ import ChatCard from '../parts/ChatCard.vue'
 import { getLogs, getRobotList } from '../../api/examples'
 import { useSettingsStore } from '../../stores/settingsStore'
   const router = useRouter()
-const settingsStore = useSettingsStore()
-
-// Reactive data
-const chartData = ref([65, 85, 120, 95, 140, 110, 90])
+  
+  // Reactive data
+const chartData = ref([])
 const chartCategories = ref(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
 const chartColors = ref(['#1e40af'])
 const isModalVisible = ref(false)
@@ -337,16 +325,7 @@ const fetchRobotList = async () => {
       console.log('로봇 목록 조회 성공:', robotList.value)
     } else if (response.result === 'error') {
       console.error('로봇 목록 API 에러:', response.error)
-      // 테스트용 더미 데이터 추가
-      robotList.value = [
-        { id: 1, code: 'ROBOT_001', status: 'WORKING', statusDisplayName: '주행중', locationDisplay: '37.529100, 126.935700', online: true },
-        { id: 2, code: 'ROBOT_002', status: 'WORKING', statusDisplayName: '주행중', locationDisplay: '위치 정보 없음', online: false },
-        { id: 3, code: 'ROBOT_003', status: 'WAITING', statusDisplayName: '대기중', locationDisplay: '위치 정보 없음', online: false },
-        { id: 4, code: 'ROBOT_004', status: 'WAITING', statusDisplayName: '대기중', locationDisplay: '37.520000, 126.920000', online: true },
-        { id: 5, code: 'ROBOT_005', status: 'WORKING', statusDisplayName: '주행중', locationDisplay: '37.540000, 126.940000', online: true },
-        { id: 6, code: 'ROBOT_006', status: 'WAITING', statusDisplayName: '대기중', locationDisplay: '위치 정보 없음', online: false },
-        { id: 7, code: 'ROBOT_007', status: 'WORKING', statusDisplayName: '주행중', locationDisplay: '37.530000, 126.930000', online: true }
-      ]
+      robotList.value = []
     } else {
       robotList.value = []
     }
@@ -813,6 +792,13 @@ onUnmounted(() => {
   }
   
   .no-robots {
+    text-align: center;
+    padding: 20px;
+    color: #8a92a6;
+    font-size: 14px;
+  }
+  
+  .no-reviews {
     text-align: center;
     padding: 20px;
     color: #8a92a6;

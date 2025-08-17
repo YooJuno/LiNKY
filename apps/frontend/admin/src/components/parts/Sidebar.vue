@@ -103,12 +103,12 @@ const prefix = isDevelopment ? '' : '/admin'
 
 // 라우트 매핑
 const routes = {
-  'dashboard': `${prefix}/dashboard-detail`,
-  'robot-status': `${prefix}/robot-status`,
-  'likes': `${prefix}/likes`,
-  'system-logs': `${prefix}/log`,
-  'robot-position': `${prefix}/robot-position`,
-  'main': `${prefix}/`
+  'dashboard': `dashboard-detail`,
+  'robot-status': `robot-status`,
+  'likes': `likes`,
+  'system-logs': `log`,
+  'robot-position': `robot-position`,
+  'main': `/`
 }
 
 // 메뉴 클릭 핸들러
