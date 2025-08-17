@@ -577,15 +577,12 @@ const handleRobotStreamingImage = (event) => {
       
       try {
         // Base64 디코딩
-        const byteCharacters = atob(base64Data)
-        const byteNumbers = new Array(byteCharacters.length)
-        for (let i = 0; i < byteNumbers.length; i++) {
-          byteNumbers[i] = byteNumbers.charCodeAt(i)
+        const byteCharacters = atob(base64Data)          // base64 → 문자열
+        const bytes = new Uint8Array(byteCharacters.length)
+        for (let i = 0; i < byteCharacters.length; i++) {
+          bytes[i] = byteCharacters.charCodeAt(i)        // ✅ 문자열.charCodeAt(i)
         }
-        const byteArray = new Uint8Array(byteNumbers)
-        
-        // JPEG Blob 생성
-        const blob = new Blob([byteArray], { type: 'image/jpeg' })
+        const blob = new Blob([bytes], { type: 'image/jpeg' })
         
         // 이전 이미지 URL 해제
         if (currentImage.value) {
@@ -621,14 +618,12 @@ const handleRobotStreamingImage = (event) => {
       console.log('✅ Base64 이미지 데이터 직접 감지됨!')
       
       try {
-        const byteCharacters = atob(event.data)
-        const byteNumbers = new Array(byteCharacters.length)
-        for (let i = 0; i < byteNumbers.length; i++) {
-          byteNumbers[i] = byteNumbers.charCodeAt(i)
+        const byteCharacters = atob(event.data)          // base64 → 문자열
+        const bytes = new Uint8Array(byteCharacters.length)
+        for (let i = 0; i < byteCharacters.length; i++) {
+          bytes[i] = byteCharacters.charCodeAt(i)        // ✅ 문자열.charCodeAt(i)
         }
-        const byteArray = new Uint8Array(byteNumbers)
-        
-        const blob = new Blob([byteArray], { type: 'image/jpeg' })
+        const blob = new Blob([bytes], { type: 'image/jpeg' })
         
         if (currentImage.value) {
           URL.revokeObjectURL(currentImage.value)
@@ -659,14 +654,12 @@ const handleRobotStreamingImage = (event) => {
     try {
       const data = JSON.parse(event.data)
       if (data.type === 'image') {
-        const byteCharacters = atob(data.image)
-        const byteNumbers = new Array(byteCharacters.length)
-        for (let i = 0; i < byteNumbers.length; i++) {
-          byteNumbers[i] = byteNumbers.charCodeAt(i)
+        const byteCharacters = atob(data.image)          // base64 → 문자열
+        const bytes = new Uint8Array(byteCharacters.length)
+        for (let i = 0; i < byteCharacters.length; i++) {
+          bytes[i] = byteCharacters.charCodeAt(i)        // ✅ 문자열.charCodeAt(i)
         }
-        const byteArray = new Uint8Array(byteNumbers)
-        
-        const blob = new Blob([byteArray], { type: 'image/jpeg' })
+        const blob = new Blob([bytes], { type: 'image/jpeg' })
         const imageUrl = URL.createObjectURL(blob)
 
         if (currentImage.value) {

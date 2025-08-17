@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getApiUrl, API_ENDPOINTS } from '../config/api'
 
 export const useAppStore = defineStore('app', () => {
   const router = useRouter()
@@ -15,9 +14,6 @@ export const useAppStore = defineStore('app', () => {
   const orderId = ref('')        // 주문 ID
   const sectionNum = ref('')     // 음식함 번호
   const robotPosition = ref({ latitude: 0, longitude: 0 }) // 로봇 현재 위치
-  
-  // 위치 전용 SSE 관련 (Admin처럼 일반 변수 사용)
-  let locationEventSource = null  // ✅ ref() 제거, 일반 변수로 변경
   
   // 스토어 초기화 시 URL 파라미터 자동 파싱
   const initializeStore = () => {
@@ -201,56 +197,6 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  // 위치 전용 SSE 시작 함수 (Admin처럼 일반 변수 사용)
-  const startLocationSSE = (robotId) => {
-    if (!robotId || locationEventSource) {  // ✅ .value 제거
-      console.log('📍 useAppStore: SSE 시작 조건 불충족 또는 이미 연결됨')
-      return
-    }
-
-    try {
-      const url = getApiUrl(`${API_ENDPOINTS.STREAMING}/${robotId}`)
-      console.log('📍 useAppStore: 위치 SSE 연결 시작:', url)
-      
-      const es = new EventSource(url)
-      locationEventSource = es  // ✅ .value 제거
-
-      es.addEventListener('robotLocation', (event) => {
-        try {
-          console.log('🎯 robotLocation 이벤트 수신됨! (useAppStore에서)')
-          const data = JSON.parse(event.data)
-          if (data.latitude != null && data.longitude != null) {
-            robotPosition.value = { latitude: data.latitude, longitude: data.longitude }
-            console.log('✅ useAppStore robotPosition 업데이트됨:', robotPosition.value)
-          }
-        } catch (error) {
-          console.error('❌ 위치 데이터 파싱 실패:', error)
-        }
-      })
-
-      es.onopen = () => {
-        console.log('🎉 위치 SSE 연결 성공! (useAppStore에서)')
-      }
-
-      es.onerror = (error) => {
-        console.error('💥 위치 SSE 연결 에러:', error)
-      }
-      
-      console.log('✅ useAppStore: 위치 SSE 연결 설정 완료')
-    } catch (error) {
-      console.error('❌ useAppStore: 위치 SSE 시작 실패:', error)
-    }
-  }
-
-  // 위치 전용 SSE 중지 함수 (Admin처럼 일반 변수 사용)
-  const stopLocationSSE = () => {
-    if (locationEventSource) {  // ✅ .value 제거
-      locationEventSource.close()
-      locationEventSource = null
-      console.log('📍 useAppStore: 위치 전용 SSE 연결 중지됨')
-    }
-  }
-
   return {
     // 상태 변수들
     capturedImage,
@@ -261,13 +207,10 @@ export const useAppStore = defineStore('app', () => {
     orderId,
     sectionNum,
     robotPosition,
-    locationEventSource,  // ✅ 일반 변수 반환
     
     // 함수들
     initializeStore,
     parseUrlParameters,
-    startLocationSSE,
-    stopLocationSSE,
     
     // 네비게이션 함수들
     goToWelcome,
