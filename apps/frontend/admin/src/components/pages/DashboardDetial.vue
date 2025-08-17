@@ -79,9 +79,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useSettingsStore } from '../../stores/settingsStore'
 import BarChart from '../chart/BarChart.vue'
 import LineChart from '../chart/LineChart.vue'
+
+// 설정 스토어
+const settingsStore = useSettingsStore()
 
 // 차트 색상 설정
 const dayChartColors = ref(['#1e40af'])
@@ -92,6 +96,7 @@ const isPageLoading = ref(true)
 const pageError = ref(null)
 const lastUpdateTime = ref('')
 const isDemoMode = ref(false)
+let dashboardInterval = null
 
 // 차트별 상태 관리
 const chartStatus = ref({
@@ -198,16 +203,53 @@ const loadDemoMode = () => {
   lastUpdateTime.value = new Date().toLocaleString('ko-KR')
 }
 
-// 컴포넌트 마운트 시 초기화
+// 대시보드 자동 새로고침 시작
+const startDashboardRefresh = () => {
+  const interval = settingsStore.settings.dashboardRefreshInterval || 60000 // 기본 1분
+  console.log('대시보드 자동 새로고침 시작 - interval:', interval + 'ms')
+  
+  dashboardInterval = setInterval(() => {
+    console.log('대시보드 자동 새로고침 실행')
+    retryAllCharts()
+  }, interval)
+}
+
+// 대시보드 자동 새로고침 중지
+const stopDashboardRefresh = () => {
+  if (dashboardInterval) {
+    clearInterval(dashboardInterval)
+    dashboardInterval = null
+    console.log('대시보드 자동 새로고침 중지')
+  }
+}
+
+// 설정 변경 감지
+watch(() => settingsStore.settings.dashboardRefreshInterval, (newInterval) => {
+  console.log('대시보드 새로고침 interval 변경됨:', newInterval)
+  stopDashboardRefresh()
+  if (settingsStore.settings.dashboardAutoRefresh) {
+    startDashboardRefresh()
+  }
+})
+
+watch(() => settingsStore.settings.dashboardAutoRefresh, (enabled) => {
+  console.log('대시보드 자동 새로고침 설정 변경:', enabled)
+  if (enabled) {
+    startDashboardRefresh()
+  } else {
+    stopDashboardRefresh()
+  }
+})
+
+// Lifecycle
 onMounted(() => {
-  // 10초 후에도 로딩이 완료되지 않으면 타임아웃 처리
-  setTimeout(() => {
-    if (isPageLoading.value) {
-      isPageLoading.value = false
-      // 타임아웃 시에도 에러 화면을 보여주지 않고 차트들이 자체적으로 처리하도록 함
-      console.log('차트 로딩 타임아웃 - 차트 컴포넌트들이 자체적으로 처리합니다.')
-    }
-  }, 10000)
+  if (settingsStore.settings.dashboardAutoRefresh) {
+    startDashboardRefresh()
+  }
+})
+
+onUnmounted(() => {
+  stopDashboardRefresh()
 })
 </script>
 

@@ -77,6 +77,7 @@ const fetchLogData = async () => {
     
     const result = await getLogs()
     console.log('API 응답:', result)
+    console.log('로그 API 요청 - 설정된 interval:', settingsStore.settings.logRefreshInterval || '기본값')
     
     if (result.result === 'success' && result.data) {
       // API 응답 데이터를 logData 형식에 맞게 변환

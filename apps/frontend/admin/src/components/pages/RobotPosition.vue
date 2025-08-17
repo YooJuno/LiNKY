@@ -53,14 +53,7 @@
                     size="small"
                     class="status-chip"
                   >
-                    {{ isStreamingConnected ? '스트리밍 연결됨' : '스트리밍 연결 안됨' }}
-                  </v-chip>
-                  <v-chip 
-                    :color="isLocationTracking ? 'success' : 'error'"
-                    size="small"
-                    class="status-chip"
-                  >
-                    {{ isLocationTracking ? '위치 연결됨' : '위치 연결 안됨' }}
+                    {{ isStreamingConnected ? '통합 연결됨' : '통합 연결 안됨' }}
                   </v-chip>
                 </div>
               </div>
@@ -68,8 +61,9 @@
               <!-- 스트리밍 컨트롤 -->
               <div class="streaming-controls">
                 <v-btn
+                  v-if="!isStreamingVisible"
                   @click="startStreaming"
-                  :disabled="isStreamingConnected || !selectedRobotId"
+                  :disabled="!selectedRobotId"
                   color="success"
                   size="small"
                   class="control-btn"
@@ -78,8 +72,8 @@
                   스트리밍 시작
                 </v-btn>
                 <v-btn
+                  v-if="isStreamingVisible"
                   @click="stopStreaming"
-                  :disabled="!isStreamingConnected"
                   color="error"
                   size="small"
                   class="control-btn"
@@ -91,7 +85,7 @@
 
               <!-- 스트리밍 이미지 표시 -->
               <div class="streaming-display">
-                <div v-if="currentStreamingImage" class="image-container">
+                <div v-if="currentStreamingImage && isStreamingVisible" class="image-container">
                   <img 
                     :src="currentStreamingImage" 
                     alt="로봇 스트리밍 이미지" 
@@ -103,8 +97,8 @@
              </div>
                 <div v-else class="no-image">
                   <v-icon size="48" color="#8a92a6">mdi-video-off</v-icon>
-                  <p>스트리밍 이미지가 없습니다.</p>
-                  <p>스트리밍을 시작해주세요.</p>
+                  <p v-if="!isStreamingVisible">스트리밍을 시작해주세요.</p>
+                  <p v-else>스트리밍 이미지가 없습니다.</p>
            </div>
          </div>
 
@@ -138,10 +132,9 @@ const settingsStore = useSettingsStore()
 // 로봇 위치 관련
 const robotLocation = ref(null)
 const isLocationTracking = ref(false)
-const locationConnections = ref(new Map()) // 각 로봇별 위치 SSE 연결 관리
 
-// 스트리밍 관련
-const streamingConnections = ref(new Map()) // 각 로봇별 스트리밍 SSE 연결 관리
+// 통합 SSE 연결 관련 (위치 + 스트리밍)
+const streamingConnections = ref(new Map()) // 각 로봇별 통합 SSE 연결 관리
 const streamingData = ref(new Map()) // 각 로봇별 스트리밍 데이터 저장
 let currentStreamingEventSource = null // 현재 활성화된 스트리밍 EventSource
 const isStreamingConnected = ref(false)
@@ -149,6 +142,7 @@ const currentStreamingImage = ref(null)
 const imageTimestamp = ref(null)
 const streamingLastUpdate = ref('없음')
 const streamingLogs = ref([])
+const isStreamingVisible = ref(false) // 스트리밍 이미지 표시 여부
 
 // 재연결 관련
 let reconnectTimeout = null
@@ -221,59 +215,44 @@ const updateRobotMarker = (locationData) => {
     map.value.setCenter(position)
   }
 
-// 위치 추적 시작 (SSE 기반)
-const startLocationTracking = () => {
-  if (settingsStore.settings.robotLocationTracking) {
-    isLocationTracking.value = true
-    console.log(`로봇 위치 추적 시작 (SSE)`)
-    
-    // 모든 로봇에 대한 위치 SSE 연결 시작
-    startAllLocationConnections()
-  }
-}
 
-// 위치 추적 중지
-const stopLocationTracking = () => {
-  // 모든 위치 SSE 연결 중지
-  stopAllLocationConnections()
-  
-  isLocationTracking.value = false
-  console.log('위치 추적 중지')
-}
 
-// 모든 로봇에 대한 위치 SSE 연결 시작
-const startAllLocationConnections = () => {
+// 모든 로봇에 대한 통합 SSE 연결 시작 (위치 + 스트리밍)
+const startAllUnifiedConnections = () => {
   try {
-    console.log('모든 로봇 위치 SSE 연결 시작...')
+    console.log('모든 로봇 통합 SSE 연결 시작...')
     
     // 기본 로봇 ID들 (1, 2, 3)
     const robotIds = [1, 2, 3]
     
     robotIds.forEach(robotId => {
-      startRobotLocationConnection(robotId)
+      startUnifiedConnection(robotId)
     })
     
   } catch (error) {
-    console.error('로봇 위치 연결 시작 실패:', error)
+    console.error('로봇 통합 연결 시작 실패:', error)
   }
 }
 
-// 특정 로봇에 대한 위치 SSE 연결 시작
-const startRobotLocationConnection = (robotId) => {
+// 특정 로봇에 대한 통합 SSE 연결 시작 (위치 + 스트리밍)
+const startUnifiedConnection = (robotId) => {
   try {
-    console.log(`로봇 ${robotId} 위치 SSE 연결 시작...`)
+    console.log(`로봇 ${robotId} 통합 SSE 연결 시작...`)
     
     // 기존 연결이 있으면 닫기
-    if (locationConnections.value.has(robotId)) {
-      locationConnections.value.get(robotId).close()
+    if (streamingConnections.value.has(robotId)) {
+      streamingConnections.value.get(robotId).close()
     }
     
-    // SSE 연결 생성
-    const eventSource = new EventSource(`/api/v1/streaming/location/subscribe/${robotId}`)
+    // SSE 연결 생성 (하나의 엔드포인트로 위치와 스트리밍 모두 처리)
+    const eventSource = new EventSource(`/api/v1/streaming/subscribe/${robotId}`)
     
     // 연결 성공
     eventSource.onopen = (event) => {
-      console.log(`로봇 ${robotId} 위치 SSE 연결 성공`)
+      console.log(`로봇 ${robotId} 통합 SSE 연결 성공`)
+      addStreamingLog('success', `로봇 ${robotId} 통합 연결 성공`)
+      isStreamingConnected.value = true
+      isLocationTracking.value = true
     }
     
     // robotLocation 이벤트 수신
@@ -281,40 +260,43 @@ const startRobotLocationConnection = (robotId) => {
       handleRobotLocation(event, robotId)
     })
 
-    // robotStreamingImage 이벤트 수신 (위치 연결에서도 스트리밍 데이터 처리)
+    // robotStreamingImage 이벤트 수신
     eventSource.addEventListener('robotStreamingImage', (event) => {
       handleRobotStreamingImage(event, robotId)
     })
 
     // 일반 메시지 수신
     eventSource.onmessage = (event) => {
-      console.log(`로봇 ${robotId} 위치 일반 메시지 수신:`, event.data)
+      console.log(`로봇 ${robotId} 일반 메시지 수신:`, event.data)
+      addStreamingLog('info', `로봇 ${robotId} 메시지: ${event.data}`)
     }
     
     // 에러 처리
     eventSource.onerror = (event) => {
-      console.error(`로봇 ${robotId} 위치 SSE 연결 오류:`, event)
+      console.error(`로봇 ${robotId} 통합 SSE 연결 오류:`, event)
+      addStreamingLog('error', `로봇 ${robotId} 통합 연결 오류`)
       
       // 자동 재연결 시도
       if (settingsStore.settings.autoReconnect && 
           (settingsStore.settings.maxReconnectAttempts === -1 || reconnectAttempts < settingsStore.settings.maxReconnectAttempts)) {
         reconnectAttempts++
         const maxAttempts = settingsStore.settings.maxReconnectAttempts === -1 ? '무제한' : settingsStore.settings.maxReconnectAttempts
-        console.log(`로봇 ${robotId} 위치 재연결 시도 ${reconnectAttempts}/${maxAttempts}`)
+        addStreamingLog('warning', `로봇 ${robotId} 재연결 시도 ${reconnectAttempts}/${maxAttempts}`)
         
         reconnectTimeout = setTimeout(() => {
-          startRobotLocationConnection(robotId)
+          startUnifiedConnection(robotId)
         }, 5000) // 5초 후 재연결
       } else {
-        console.error(`로봇 ${robotId} 위치 최대 재연결 시도 횟수 초과`)
+        addStreamingLog('error', `로봇 ${robotId} 최대 재연결 시도 횟수 초과`)
       }
     }
     
-    // 연결 저장
-    locationConnections.value.set(robotId, eventSource)
+    // 연결 저장 (streamingConnections에 통합 저장)
+    streamingConnections.value.set(robotId, eventSource)
     
   } catch (error) {
-    console.error(`로봇 ${robotId} 위치 SSE 연결 시작 실패:`, error)
+    console.error(`로봇 ${robotId} 통합 SSE 연결 시작 실패:`, error)
+    addStreamingLog('error', `로봇 ${robotId} 통합 연결 시작 실패: ${error.message}`)
   }
 }
 
@@ -359,99 +341,9 @@ const handleRobotLocation = (event, robotId) => {
   }
 }
 
-// 모든 로봇 위치 SSE 연결 중지
-const stopAllLocationConnections = () => {
-  locationConnections.value.forEach((connection, robotId) => {
-    connection.close()
-    console.log(`로봇 ${robotId} 위치 SSE 연결 중지`)
-  })
-  locationConnections.value.clear()
-  console.log('모든 로봇 위치 SSE 연결 중지')
-}
 
-// 모든 로봇에 대한 스트리밍 SSE 연결 시작
-const startAllStreamingConnections = () => {
-  try {
-    console.log('모든 로봇 스트리밍 SSE 연결 시작...')
-    loading.value = true
-    
-    // 기본 로봇 ID들 (1, 2, 3)
-    const robotIds = [1, 2, 3]
-    
-    robotIds.forEach(robotId => {
-      startRobotStreamingConnection(robotId)
-    })
-    
-    loading.value = false
-  } catch (error) {
-    console.error('로봇 스트리밍 연결 시작 실패:', error)
-    loading.value = false
-  }
-}
 
-// 특정 로봇에 대한 스트리밍 SSE 연결 시작
-const startRobotStreamingConnection = (robotId) => {
-  try {
-    console.log(`로봇 ${robotId} 스트리밍 SSE 연결 시작...`)
-    
-    // 기존 연결이 있으면 닫기
-    if (streamingConnections.value.has(robotId)) {
-      streamingConnections.value.get(robotId).close()
-    }
-    
-    // SSE 연결 생성
-    const eventSource = new EventSource(`/api/v1/streaming/subscribe/${robotId}`)
-    
-    // 연결 성공
-    eventSource.onopen = (event) => {
-      console.log(`로봇 ${robotId} 스트리밍 SSE 연결 성공`)
-      addStreamingLog('success', `로봇 ${robotId} 스트리밍 연결 성공`)
-    }
-    
-    // robotStreamingImage 이벤트 수신
-    eventSource.addEventListener('robotStreamingImage', (event) => {
-      handleRobotStreamingImage(event, robotId)
-    })
 
-    // robotLocation 이벤트 수신 (스트리밍 연결에서도 위치 데이터 처리)
-    eventSource.addEventListener('robotLocation', (event) => {
-      handleRobotLocation(event, robotId)
-    })
-
-    // 일반 메시지 수신
-    eventSource.onmessage = (event) => {
-      console.log(`로봇 ${robotId} 일반 메시지 수신:`, event.data)
-      addStreamingLog('info', `로봇 ${robotId} 메시지: ${event.data}`)
-    }
-    
-    // 에러 처리
-    eventSource.onerror = (event) => {
-      console.error(`로봇 ${robotId} 스트리밍 SSE 연결 오류:`, event)
-      addStreamingLog('error', `로봇 ${robotId} 스트리밍 연결 오류`)
-      
-      // 자동 재연결 시도
-      if (settingsStore.settings.autoReconnect && 
-          (settingsStore.settings.maxReconnectAttempts === -1 || reconnectAttempts < settingsStore.settings.maxReconnectAttempts)) {
-        reconnectAttempts++
-        const maxAttempts = settingsStore.settings.maxReconnectAttempts === -1 ? '무제한' : settingsStore.settings.maxReconnectAttempts
-        addStreamingLog('warning', `로봇 ${robotId} 재연결 시도 ${reconnectAttempts}/${maxAttempts}`)
-        
-        reconnectTimeout = setTimeout(() => {
-          startRobotStreamingConnection(robotId)
-        }, 5000) // 5초 후 재연결
-      } else {
-        addStreamingLog('error', `로봇 ${robotId} 최대 재연결 시도 횟수 초과`)
-      }
-    }
-    
-    // 연결 저장
-    streamingConnections.value.set(robotId, eventSource)
-    
-  } catch (error) {
-    console.error(`로봇 ${robotId} 스트리밍 SSE 연결 시작 실패:`, error)
-    addStreamingLog('error', `로봇 ${robotId} 스트리밍 연결 시작 실패: ${error.message}`)
-  }
-}
 
 const onRobotChange = (robotId) => {
   if (robotId) {
@@ -477,25 +369,22 @@ const onRobotChange = (robotId) => {
 }
 
 const refreshStreamingConnections = () => {
-  // 모든 로봇 스트리밍 SSE 연결 재시작
+  // 모든 로봇 통합 SSE 연결 재시작 (위치 + 스트리밍)
   stopAllStreamingConnections()
-  startAllStreamingConnections()
-  
-  // 위치 SSE 연결도 재시작
-  stopAllLocationConnections()
-  startAllLocationConnections()
+  startAllUnifiedConnections()
 }
 
-// 모든 로봇 스트리밍 SSE 연결 중지
+// 모든 로봇 통합 SSE 연결 중지
 const stopAllStreamingConnections = () => {
   streamingConnections.value.forEach((connection, robotId) => {
     connection.close()
-    console.log(`로봇 ${robotId} 스트리밍 SSE 연결 중지`)
+    console.log(`로봇 ${robotId} 통합 SSE 연결 중지`)
   })
   streamingConnections.value.clear()
   streamingData.value.clear()
   isStreamingConnected.value = false
-  console.log('모든 로봇 스트리밍 SSE 연결 중지')
+  isLocationTracking.value = false
+  console.log('모든 로봇 통합 SSE 연결 중지')
 }
 
 // 스트리밍 관련 메서드들
@@ -504,23 +393,18 @@ const startStreaming = async () => {
   try {
     addStreamingLog('info', '스트리밍 시작 시도...')
     
-    // 기존 연결이 있으면 닫기
-    if (currentStreamingEventSource) {
-      currentStreamingEventSource.close()
-    }
-
-    // 선택된 로봇의 스트리밍 연결 활성화
+    // 선택된 로봇의 통합 연결 확인
     const robotId = selectedRobotId.value
     const connection = streamingConnections.value.get(robotId)
     
     if (connection) {
       currentStreamingEventSource = connection
-      isStreamingConnected.value = true
       addStreamingLog('success', `로봇 ${robotId} 스트리밍 시작`)
       console.log(`로봇 ${robotId} 스트리밍 시작`)
       updateStreamingLastUpdate()
+      isStreamingVisible.value = true // 이미지 표시 여부 변경
     } else {
-      addStreamingLog('error', `로봇 ${robotId} 스트리밍 연결을 찾을 수 없음`)
+      addStreamingLog('error', `로봇 ${robotId} 통합 연결을 찾을 수 없음`)
     }
 
   } catch (error) {
@@ -529,12 +413,9 @@ const startStreaming = async () => {
 }
 
 const stopStreaming = () => {
-  if (currentStreamingEventSource) {
-    currentStreamingEventSource = null
-  }
-  
-  isStreamingConnected.value = false
+  currentStreamingEventSource = null
   addStreamingLog('info', '스트리밍 중지됨')
+  isStreamingVisible.value = false // 이미지 표시 여부 변경
 }
 
 const handleRobotStreamingImage = (event, robotId) => {
@@ -702,9 +583,9 @@ const initKakaoMap = () => {
   // 설정 변경 감지
 watch(() => settingsStore.settings.robotLocationTracking, (newValue) => {
   if (newValue) {
-    startLocationTracking()
+    startAllUnifiedConnections()
   } else {
-    stopLocationTracking()
+    stopAllStreamingConnections()
   }
 })
 
@@ -716,7 +597,7 @@ watch(() => settingsStore.settings.autoLoadKakaoMap, (newValue) => {
 
 watch(() => settingsStore.settings.autoStreaming, (newValue) => {
   if (newValue) {
-    startAllStreamingConnections()
+    startAllUnifiedConnections()
   } else {
     stopAllStreamingConnections()
   }
@@ -728,15 +609,14 @@ onMounted(() => {
     loadKakaoMapScript()
   }
   if (settingsStore.settings.autoStreaming) {
-    startAllStreamingConnections()
+    startAllUnifiedConnections()
   }
   if (settingsStore.settings.robotLocationTracking) {
-    startLocationTracking()
+    startAllUnifiedConnections()
   }
 })
 
 onUnmounted(() => {
-  stopLocationTracking()
   stopAllStreamingConnections()
   stopStreaming()
   

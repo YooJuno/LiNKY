@@ -140,20 +140,25 @@
   </template>
   
   <script setup>
-  import { ref, onMounted, computed } from 'vue'
-  import { getRobotList } from '@/api/examples'
-  
+  import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+  import { getRobotList } from '../../api/examples'
+  import { useSettingsStore } from '../../stores/settingsStore'
+
+  // 설정 스토어
+  const settingsStore = useSettingsStore()
+
   // Reactive data
-  const expandedSections = ref({
-    scale: false,
-    rotation: false,
-    model: false,
-    mode: true
-  })
   const robotList = ref([])
   const isLoading = ref(false)
   const error = ref(null)
+  let robotStatusInterval = null
 
+  // 확장된 섹션 관리
+  const expandedSections = ref({
+    controls: false,
+    info: false
+  })
+  
   // Computed properties
   const workingCount = computed(() => 
     robotList.value.filter(robot => robot.status === 'WORKING').length
@@ -173,6 +178,7 @@
     
     try {
       const response = await getRobotList()
+      console.log('로봇 상태 API 요청 - 설정된 interval:', settingsStore.settings.robotStatusRefreshInterval || '기본값')
       
       if (response.result === 'success' && response.data) {
         robotList.value = response.data
@@ -189,6 +195,26 @@
       error.value = err.message || '로봇 목록 조회에 실패했습니다.'
     } finally {
       isLoading.value = false
+    }
+  }
+
+  // 로봇 상태 자동 새로고침 시작
+  const startRobotStatusRefresh = () => {
+    const interval = settingsStore.settings.robotStatusRefreshInterval || 30000 // 기본 30초
+    console.log('로봇 상태 자동 새로고침 시작 - interval:', interval + 'ms')
+    
+    robotStatusInterval = setInterval(() => {
+      console.log('로봇 상태 자동 새로고침 실행')
+      fetchRobotList()
+    }, interval)
+  }
+
+  // 로봇 상태 자동 새로고침 중지
+  const stopRobotStatusRefresh = () => {
+    if (robotStatusInterval) {
+      clearInterval(robotStatusInterval)
+      robotStatusInterval = null
+      console.log('로봇 상태 자동 새로고침 중지')
     }
   }
 
@@ -248,6 +274,31 @@
 
   onMounted(() => {
     fetchRobotList()
+    if (settingsStore.settings.robotStatusAutoRefresh) {
+      startRobotStatusRefresh()
+    }
+  })
+
+  onUnmounted(() => {
+    stopRobotStatusRefresh()
+  })
+
+  // 설정 변경 감지
+  watch(() => settingsStore.settings.robotStatusRefreshInterval, (newInterval) => {
+    console.log('로봇 상태 새로고침 interval 변경됨:', newInterval)
+    stopRobotStatusRefresh()
+    if (settingsStore.settings.robotStatusAutoRefresh) {
+      startRobotStatusRefresh()
+    }
+  })
+
+  watch(() => settingsStore.settings.robotStatusAutoRefresh, (enabled) => {
+    console.log('로봇 상태 자동 새로고침 설정 변경:', enabled)
+    if (enabled) {
+      startRobotStatusRefresh()
+    } else {
+      stopRobotStatusRefresh()
+    }
   })
   </script>
   

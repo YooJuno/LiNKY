@@ -217,8 +217,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
-import { getReviewRating, getReviews, getReview } from '../../api/examples.js'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { getReviewRating, getReviews } from '../../api/examples'
+import { useSettingsStore } from '../../stores/settingsStore'
+
+// 설정 스토어
+const settingsStore = useSettingsStore()
 
 // Reactive data
 const selectedTimeFilter = ref('this-week')
@@ -229,6 +233,7 @@ const isPageLoading = ref(true)
 const pageError = ref(null)
 const lastUpdateTime = ref('')
 const isDemoMode = ref(false)
+let likesInterval = null
 
 // 차트별 상태 관리
 const chartStatus = ref({
@@ -363,6 +368,7 @@ const fetchRatingData = async () => {
     ratingError.value = null
     
     const response = await getReviewRating()
+    console.log('별점 API 요청 - 설정된 interval:', settingsStore.settings.likesRefreshInterval || '기본값')
     
     if (response.result === 'success' && response.data) {
       ratingData.value = response.data.ratingRangeCounts
@@ -521,6 +527,10 @@ onMounted(() => {
   fetchRatingData()
   fetchReviews()
   
+  if (settingsStore.settings.likesAutoRefresh) {
+    startLikesRefresh()
+  }
+  
   // 5초 후에도 로딩이 완료되지 않으면 타임아웃 처리
   setTimeout(() => {
     if (isPageLoading.value) {
@@ -528,6 +538,49 @@ onMounted(() => {
       pageError.value = '데이터 로드 시간이 초과되었습니다. 다시 시도해주세요.'
     }
   }, 5000)
+})
+
+onUnmounted(() => {
+  stopLikesRefresh()
+})
+
+// 리뷰 자동 새로고침 시작
+const startLikesRefresh = () => {
+  const interval = settingsStore.settings.likesRefreshInterval || 60000 // 기본 1분
+  console.log('리뷰 자동 새로고침 시작 - interval:', interval + 'ms')
+  
+  likesInterval = setInterval(() => {
+    console.log('리뷰 자동 새로고침 실행')
+    fetchRatingData()
+    fetchReviews()
+  }, interval)
+}
+
+// 리뷰 자동 새로고침 중지
+const stopLikesRefresh = () => {
+  if (likesInterval) {
+    clearInterval(likesInterval)
+    likesInterval = null
+    console.log('리뷰 자동 새로고침 중지')
+  }
+}
+
+// 설정 변경 감지
+watch(() => settingsStore.settings.likesRefreshInterval, (newInterval) => {
+  console.log('리뷰 새로고침 interval 변경됨:', newInterval)
+  stopLikesRefresh()
+  if (settingsStore.settings.likesAutoRefresh) {
+    startLikesRefresh()
+  }
+})
+
+watch(() => settingsStore.settings.likesAutoRefresh, (enabled) => {
+  console.log('리뷰 자동 새로고침 설정 변경:', enabled)
+  if (enabled) {
+    startLikesRefresh()
+  } else {
+    stopLikesRefresh()
+  }
 })
 </script>
 

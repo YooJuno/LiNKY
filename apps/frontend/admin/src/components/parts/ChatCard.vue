@@ -36,8 +36,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { getChatRooms } from '@/api/examples.js'
+import { useSettingsStore } from '../../stores/settingsStore'
+
 // Props
 const props = defineProps({
   // 필요한 경우 props 추가
@@ -46,9 +48,13 @@ const props = defineProps({
 // Emits
 const emit = defineEmits(['open-chat'])
 
+// 설정 스토어
+const settingsStore = useSettingsStore()
+
 // Reactive data
 const loading = ref(false)
 const chatRooms = ref([])
+let chatInterval = null
 
 // Methods
 const fetchChatRooms = async () => {
@@ -57,6 +63,7 @@ const fetchChatRooms = async () => {
     const response = await getChatRooms()
     chatRooms.value = response.data || []
     console.log('채팅방 데이터 조회 완료:', chatRooms.value)
+    console.log('채팅방 API 요청 - 설정된 interval:', settingsStore.settings.chatRefreshInterval || '기본값')
   } catch (error) {
     console.error('채팅방 조회 실패:', error)
     // 에러 시 더미 데이터 사용
@@ -88,6 +95,26 @@ const fetchChatRooms = async () => {
   }
 }
 
+// 채팅방 자동 새로고침 시작
+const startChatRefresh = () => {
+  const interval = settingsStore.settings.chatRefreshInterval || 30000 // 기본 30초
+  console.log('채팅방 자동 새로고침 시작 - interval:', interval + 'ms')
+  
+  chatInterval = setInterval(() => {
+    console.log('채팅방 자동 새로고침 실행')
+    fetchChatRooms()
+  }, interval)
+}
+
+// 채팅방 자동 새로고침 중지
+const stopChatRefresh = () => {
+  if (chatInterval) {
+    clearInterval(chatInterval)
+    chatInterval = null
+    console.log('채팅방 자동 새로고침 중지')
+  }
+}
+
 const openChat = (room) => {
   emit('open-chat', room)
 }
@@ -110,12 +137,34 @@ const formatTime = (timestamp) => {
   return time.toLocaleDateString('ko-KR')
 }
 
-// API 함수 (실제 구현 시 import)
+// 설정 변경 감지
+watch(() => settingsStore.settings.chatRefreshInterval, (newInterval) => {
+  console.log('채팅방 새로고침 interval 변경됨:', newInterval)
+  stopChatRefresh()
+  if (settingsStore.settings.chatAutoRefresh) {
+    startChatRefresh()
+  }
+})
 
+watch(() => settingsStore.settings.chatAutoRefresh, (enabled) => {
+  console.log('채팅방 자동 새로고침 설정 변경:', enabled)
+  if (enabled) {
+    startChatRefresh()
+  } else {
+    stopChatRefresh()
+  }
+})
 
 // Lifecycle
 onMounted(() => {
   fetchChatRooms()
+  if (settingsStore.settings.chatAutoRefresh) {
+    startChatRefresh()
+  }
+})
+
+onUnmounted(() => {
+  stopChatRefresh()
 })
 </script>
 
