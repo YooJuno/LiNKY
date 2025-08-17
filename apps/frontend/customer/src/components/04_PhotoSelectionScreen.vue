@@ -123,7 +123,7 @@ import { ref, watch } from 'vue'
 import { useAppStore } from '../stores/appStore'
 import { api, uploadFile } from '../config/api'
 
-const { goToCameraCapture, goToLocationSetting, orderCode } = useAppStore()
+const { goToCameraCapture, goToLocationSetting } = useAppStore()
 const appStore = useAppStore()
 
 const fileInput = ref(null)
@@ -187,7 +187,6 @@ const handleFileSelect = async (event) => {
       })
       
       // useAppStore에 선택한 사진 저장 (즉시)
-      const appStore = useAppStore()
       appStore.capturedImage.value = `data:image/jpeg;base64,${base64Image}`
       console.log('useAppStore에 앨범 사진 저장 완료')
       
@@ -231,7 +230,7 @@ const sendImageToBackend = async (base64Image, fileName) => {
     
     // FormData 생성
     const formData = new FormData()
-    formData.append('orderCode', orderCode.value || 'unknown') // 실제 주문코드 사용
+    formData.append('orderCode', appStore.orderCode || 'unknown') // 실제 주문코드 사용
     formData.append('fileCategory', 'FACE') // 얼굴 사진
     formData.append('file', blob, fileName)
     
