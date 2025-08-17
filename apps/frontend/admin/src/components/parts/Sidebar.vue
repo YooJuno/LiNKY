@@ -71,6 +71,12 @@
            <span>{{ isLoggingOut ? '로그아웃 중...' : 'Power' }}</span>
          </div>
       </div>
+      
+      <!-- Settings Modal -->
+      <SettingsModal 
+        v-model="isSettingsOpen"
+        @settings-saved="handleSettingsSaved"
+      />
     </div>
   </template>
   
@@ -82,7 +88,10 @@
   import SettingsModal from './SettingsModal.vue'
   
   const router = useRouter()
-  const emit = defineEmits(['menu-change', 'open-settings'])
+const emit = defineEmits(['menu-change', 'open-settings'])
+
+// Settings 모달 상태
+const isSettingsOpen = ref(false)
   
 
 // 현재 활성 메뉴
@@ -143,7 +152,14 @@ const handleLogout = async () => {
 
 // Settings 모달 열기
 const openSettings = () => {
+  isSettingsOpen.value = true
   emit('open-settings')
+}
+
+// Settings 저장 핸들러
+const handleSettingsSaved = (settings) => {
+  console.log('설정이 저장되었습니다:', settings)
+  // 여기에 설정 저장 로직을 추가할 수 있습니다
 }
 </script>
   <style scoped>

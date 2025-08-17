@@ -20,7 +20,7 @@ export default defineConfig({
     
     proxy: {
       // '/api/v1/streaming/':{                     // webrtc 발급용 api
-      //   target: 'http://172.30.1.59:8080',
+      //   target: 'http://172.30.1.59:8080','http://192.168.35.15:8080'
       //   changeOrigin: true,
       //   secure: false
       // },

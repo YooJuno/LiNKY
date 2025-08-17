@@ -13,18 +13,10 @@
       <v-card-text class="notification-content">
         <div class="notification-filters">
           <v-chip-group v-model="selectedFilter" mandatory>
-            <v-chip value="all" color="#3dade5" variant="outlined">
+            <v-chip value="all" color="white" variant="outlined">
               전체 ({{ notifications.length }})
             </v-chip>
-            <v-chip value="robot" color="#3dade5" variant="outlined">
-              로봇 ({{ robotNotifications.length }})
-            </v-chip>
-            <v-chip value="system" color="#3dade5" variant="outlined">
-              시스템 ({{ systemNotifications.length }})
-            </v-chip>
-            <v-chip value="warning" color="#ff6b6b" variant="outlined">
-              경고 ({{ warningNotifications.length }})
-            </v-chip>
+            
           </v-chip-group>
         </div>
 
@@ -128,62 +120,7 @@ const isOpen = ref(false)
 const selectedFilter = ref('all')
 
 // 알림 데이터 (실제로는 API에서 가져올 데이터)
-const notifications = ref([
-  {
-    id: 1,
-    type: 'robot',
-    title: '로봇 상태 변경',
-    message: 'Robot-001이 대기 상태에서 운행 상태로 변경되었습니다.',
-    details: 'Robot ID: R001, 위치: 3층 로비',
-    timestamp: new Date(Date.now() - 5 * 60 * 1000), // 5분 전
-    read: false
-  },
-  {
-    id: 2,
-    type: 'warning',
-    title: '배터리 부족 경고',
-    message: 'Robot-002의 배터리 잔량이 20% 이하로 떨어졌습니다.',
-    details: 'Robot ID: R002, 배터리: 18%',
-    timestamp: new Date(Date.now() - 15 * 60 * 1000), // 15분 전
-    read: false
-  },
-  {
-    id: 3,
-    type: 'system',
-    title: '시스템 업데이트 완료',
-    message: '로봇 관리 시스템이 성공적으로 업데이트되었습니다.',
-    details: '버전: v2.1.0, 업데이트 시간: 2024-01-15 14:30',
-    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2시간 전
-    read: true
-  },
-  {
-    id: 4,
-    type: 'robot',
-    title: '새로운 로봇 등록',
-    message: '새로운 로봇 Robot-003이 시스템에 등록되었습니다.',
-    details: 'Robot ID: R003, 모델: Linky Pro',
-    timestamp: new Date(Date.now() - 4 * 60 * 60 * 1000), // 4시간 전
-    read: true
-  },
-  {
-    id: 5,
-    type: 'warning',
-    title: '네트워크 연결 불안정',
-    message: 'Robot-001과의 네트워크 연결이 불안정합니다.',
-    details: 'Robot ID: R001, 신호 강도: 약함',
-    timestamp: new Date(Date.now() - 6 * 60 * 60 * 1000), // 6시간 전
-    read: false
-  },
-  {
-    id: 6,
-    type: 'system',
-    title: '데이터베이스 백업 완료',
-    message: '일일 데이터베이스 백업이 성공적으로 완료되었습니다.',
-    details: '백업 크기: 2.3GB, 소요 시간: 15분',
-    timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1일 전
-    read: true
-  }
-])
+const notifications = ref([])
 
 // 모달 열기/닫기
 watch(() => props.modelValue, (newVal) => {
@@ -300,6 +237,7 @@ const closeModal = () => {
   background-color: #2a2f3e;
   border-bottom: 1px solid #3a3f4e;
   padding: 20px 24px;
+  position: relative;
 }
 
 .notification-icon {
@@ -316,6 +254,9 @@ const closeModal = () => {
 
 .close-btn {
   color: #8a92a6;
+  position: absolute;
+  top: 20px;
+  right: 24px;
 }
 
 .close-btn:hover {

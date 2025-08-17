@@ -6,9 +6,11 @@ import Header from './components/parts/Header.vue'
 import SettingsModal from './components/parts/SettingsModal.vue'
 import NotificationModal from './components/parts/NotificationModal.vue'
 import NotFound from './components/pages/NotFound.vue'
+import { useSettingsStore } from './stores/settingsStore'
 
 const route = useRoute()
 const router = useRouter()
+const settingsStore = useSettingsStore()
 
 // 현재 라우트가 로그인 페이지인지 확인
 const isLoginPage = computed(() => route.name === 'Login')
@@ -67,9 +69,65 @@ const openNotificationModal = () => {
 }
 
 // 설정 저장 핸들러
-const handleSettingsSaved = (settings) => {
-  console.log('설정 저장됨:', settings)
-  // 여기에 설정 저장 로직 추가
+const handleSettingsSaved = (settingsData) => {
+  console.log('설정 저장됨:', settingsData)
+  
+  // 설정 타입에 따라 스토어 업데이트
+  switch (settingsData.type) {
+    case 'logAutoRefresh':
+      settingsStore.updateLogAutoRefresh(settingsData.enabled, settingsData.interval)
+      break
+    case 'logRefreshInterval':
+      settingsStore.updateLogRefreshInterval(settingsData.value)
+      break
+    case 'robotStatusAutoRefresh':
+      settingsStore.updateRobotStatusAutoRefresh(settingsData.enabled, settingsData.interval)
+      break
+    case 'robotStatusRefreshInterval':
+      settingsStore.updateRobotStatusRefreshInterval(settingsData.value)
+      break
+    case 'autoStreaming':
+      settingsStore.updateAutoStreaming(settingsData.value)
+      break
+    case 'showConnectionStatus':
+      settingsStore.updateShowConnectionStatus(settingsData.value)
+      break
+    case 'autoReconnect':
+      settingsStore.updateAutoReconnect(settingsData.enabled, settingsData.maxAttempts)
+      break
+    case 'maxReconnectAttempts':
+      settingsStore.updateMaxReconnectAttempts(settingsData.value)
+      break
+    case 'robotLocationTracking':
+      settingsStore.updateRobotLocationTracking(settingsData.enabled, settingsData.interval)
+      break
+    case 'locationUpdateInterval':
+      settingsStore.updateLocationUpdateInterval(settingsData.value)
+      break
+    case 'autoLoadKakaoMap':
+      settingsStore.updateAutoLoadKakaoMap(settingsData.value)
+      break
+    case 'detailedErrorLogging':
+      settingsStore.updateDetailedErrorLogging(settingsData.value)
+      break
+    case 'apiAutoRetry':
+      settingsStore.updateApiAutoRetry(settingsData.enabled, settingsData.maxCount)
+      break
+    case 'maxApiRetryCount':
+      settingsStore.updateMaxApiRetryCount(settingsData.value)
+      break
+    case 'sessionTimeout':
+      settingsStore.updateSessionTimeout(settingsData.value)
+      break
+    case 'all':
+      settingsStore.updateAllSettings(settingsData.settings)
+      break
+    case 'reset':
+      settingsStore.resetSettings()
+      break
+    default:
+      console.warn('알 수 없는 설정 타입:', settingsData.type)
+  }
 }
 
 // 알림 개수 업데이트
