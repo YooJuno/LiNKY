@@ -45,12 +45,56 @@ export const setSession = (email, rememberMe = false) => {
   setCookie('adminSession', 'true', days)
 }
 
+// 사용자 정보 저장
+export const setUserInfo = (userInfo, rememberMe = false) => {
+  const days = rememberMe ? 30 : 1
+  setCookie('sessionEmail', userInfo.email || '', days)
+  setCookie('sessionUserInfo', JSON.stringify({
+    name: userInfo.name || '',
+    role: userInfo.role || 'Admin',
+    avatar: userInfo.avatar || ''
+  }), days)
+}
+
+// 사용자 정보 가져오기
+export const getUserInfo = () => {
+  const email = getCookie('sessionEmail')
+  const userInfoStr = getCookie('sessionUserInfo')
+  
+  let userInfo = {
+    email: email || '',
+    name: '',
+    role: 'Admin',
+    avatar: ''
+  }
+  
+  if (userInfoStr) {
+    try {
+      const parsed = JSON.parse(userInfoStr)
+      userInfo = { ...userInfo, ...parsed }
+    } catch (e) {
+      console.warn('사용자 정보 파싱 실패:', e)
+    }
+  }
+  
+  // 이메일이 있지만 이름이 없는 경우, 이메일에서 이름 추출
+  if (email && !userInfo.name) {
+    const nameFromEmail = email.split('@')[0]
+    userInfo.name = nameFromEmail.charAt(0).toUpperCase() + nameFromEmail.slice(1)
+  }
+  
+  return userInfo
+}
+
 // 세션 정보 삭제
 export const clearSession = () => {
   // 쿠키에서 세션 정보 삭제
   deleteCookie('adminEmail')
   deleteCookie('adminSession')
   deleteCookie('adminSessionExpiry')
+  // 사용자 정보도 함께 삭제
+  deleteCookie('sessionEmail')
+  deleteCookie('sessionUserInfo')
 }
 
 // 세션 만료 시간 설정 (선택사항)

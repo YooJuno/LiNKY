@@ -101,10 +101,10 @@
   </template>
   
   <script setup>
-  import { ref, onMounted } from 'vue'
+  import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { login } from '../../api/examples.js'
-import { setSession, setSessionExpiry } from '../../api/sessionUtils.js'
+import { setSession, setSessionExpiry, setUserInfo } from '../../api/sessionUtils.js'
   
   const router = useRouter()
   
@@ -186,6 +186,15 @@ import { setSession, setSessionExpiry } from '../../api/sessionUtils.js'
         
         // 세션 정보 저장 (쿠키 기반)
         setSession(formData.value.email, formData.value.rememberMe)
+        
+        // 사용자 정보 저장
+        const userInfo = {
+          email: formData.value.email,
+          name: data.data?.name || formData.value.email.split('@')[0].charAt(0).toUpperCase() + formData.value.email.split('@')[0].slice(1),
+          role: 'Admin',
+          avatar: '/admin/피카츄.png'
+        }
+        setUserInfo(userInfo, formData.value.rememberMe)
         
         // 세션 만료 시간 설정 (8시간)
         setSessionExpiry(480)
