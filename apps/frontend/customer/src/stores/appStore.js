@@ -10,7 +10,7 @@ export const useAppStore = defineStore('app', () => {
   const deliveryLocation = ref(null)
   const deliveryAddress = ref('')
   const orderCode = ref('')      // 주문코드
-  const robotId = ref('')        // 로봇 ID
+  const robotId = ref(null)      // 로봇 ID (숫자 타입)
   const orderId = ref('')        // 주문 ID
   const sectionNum = ref('')     // 음식함 번호
   const robotPosition = ref({ latitude: 0, longitude: 0 }) // 로봇 현재 위치
@@ -165,8 +165,8 @@ export const useAppStore = defineStore('app', () => {
       }
       
       if (robotIdParam && robotIdParam.trim() !== '') {
-        robotId.value = robotIdParam.trim()
-        console.log('✅ robotId 저장됨:', robotIdParam)
+        robotId.value = parseInt(robotIdParam.trim(), 10)  // 숫자로 변환
+        console.log('✅ robotId 저장됨 (숫자):', robotId.value)
       }
       
       if (orderIdParam && orderIdParam.trim() !== '') {
