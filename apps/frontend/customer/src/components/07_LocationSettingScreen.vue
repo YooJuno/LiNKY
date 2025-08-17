@@ -97,7 +97,7 @@ const startRobotLocationTracking = () => {
       }
     }, 1000)
     
-    console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료')
+    console.log('🎯 로봇 위치 추적 SSE 연결 설정 완료') 
     
   } catch (err) {
     console.error('📍 로봇 위치 추적 시작 실패:', err.message)

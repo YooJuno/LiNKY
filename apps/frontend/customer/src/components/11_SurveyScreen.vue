@@ -133,6 +133,18 @@ const toggleOption = (option) => {
 // URL에서 주문번호 가져오기
 const getOrderCode = () => {
   console.log('스토어의 orderCode:', appStore.orderCode)
+  
+  // orderCode가 없으면 URL 파라미터에서 가져오기 시도
+  if (!appStore.orderCode || appStore.orderCode === '') {
+    const urlParams = new URLSearchParams(window.location.search)
+    const codeFromUrl = urlParams.get('code')
+    console.log('URL에서 가져온 orderCode:', codeFromUrl)
+    
+    if (codeFromUrl && codeFromUrl.trim() !== '') {
+      return codeFromUrl.trim()
+    }
+  }
+  
   return appStore.orderCode
 }
 
@@ -140,20 +152,61 @@ const getOrderCode = () => {
 const submitSurvey = async () => {
   try {
     const orderCode = getOrderCode()
+    
+    // orderCode 검증
+    if (!orderCode || orderCode === '') {
+      throw new Error('주문번호가 없습니다. URL을 확인해주세요.')
+    }
+    
+    console.log('📝 설문조사 제출 시작')
+    console.log('🔍 orderCode:', orderCode)
+    console.log('🔍 rating:', selectedRating.value)
+    console.log('🔍 content:', additionalFeedback.value)
+    
     const reviewData = {
       orderCode: orderCode,
       rating: selectedRating.value,
       content: additionalFeedback.value || null
     }
     
+    console.log('📤 전송할 데이터:', reviewData)
+    
     const response = await submitReview(reviewData)
-    console.log('리뷰 제출 성공:', response)
-    alert('평가가 성공적으로 제출되었습니다!')
-    window.close()
+    console.log('✅ 리뷰 제출 성공:', response)
+    
+    // 백엔드 응답 구조에 맞게 처리
+    if (response && response.data) {
+      const apiResponse = response.data
+      console.log('📥 백엔드 응답:', apiResponse)
+      
+      if (apiResponse.result === 'ok' || apiResponse.result === 'success') {
+        alert('평가가 성공적으로 제출되었습니다!')
+        window.close()
+      } else {
+        throw new Error(apiResponse.msg || '리뷰 제출에 실패했습니다.')
+      }
+    } else {
+      throw new Error('백엔드 응답을 받을 수 없습니다.')
+    }
+    
   } catch (error) {
-    console.error('리뷰 제출 실패:', error)
-    console.error('오류 상세:', error.message)
-    alert(`평가 제출 중 오류가 발생했습니다: ${error.message}`)
+    console.error('❌ 리뷰 제출 실패:', error)
+    console.error('❌ 오류 상세:', error.message)
+    
+    // 사용자에게 더 명확한 오류 메시지 표시
+    let errorMessage = '평가 제출 중 오류가 발생했습니다.'
+    
+    if (error.message.includes('주문번호가 없습니다')) {
+      errorMessage = '주문번호를 찾을 수 없습니다. URL을 확인해주세요.'
+    } else if (error.message.includes('네트워크')) {
+      errorMessage = '네트워크 연결을 확인해주세요.'
+    } else if (error.response && error.response.status === 400) {
+      errorMessage = '잘못된 요청입니다. 입력 데이터를 확인해주세요.'
+    } else if (error.response && error.response.status === 500) {
+      errorMessage = '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
+    }
+    
+    alert(errorMessage)
   }
 }
 </script>
