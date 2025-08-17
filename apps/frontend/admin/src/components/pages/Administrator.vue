@@ -109,21 +109,15 @@
             </div>
             <div class="card-content">
               <div class="likes-layout">
-                <!-- 왼쪽: 도넛 차트 -->
-                <div class="donut-section">
-                  <div class="donut-chart">
-                    <div class="chart-outer"></div>
-                    <div class="chart-inner"></div>
-                  </div>
-                  <div class="chart-legend">
-                    <div class="legend-item">
-                      <div class="legend-color blue"></div>
-                      <span>만족</span>
-                    </div>
-                    <div class="legend-item">
-                      <div class="legend-color light-blue"></div>
-                      <span>불만족</span>
-                    </div>
+                <!-- 왼쪽: 가로 막대 그래프 -->
+                <div class="chart-section">
+                  <div class="chart-container">
+                    <RatingChart 
+                      :data="ratingChartData"
+                      :categories="ratingChartCategories"
+                      :colors="ratingChartColors"
+                      height="200"
+                    />
                   </div>
                 </div>
                 
@@ -133,7 +127,7 @@
                   <div class="rating-summary">
                     <div class="star-rating">
                       <v-icon class="star">mdi-star</v-icon>
-                      <span class="rating-value">-</span>
+                      <span class="rating-value">{{ averageRating.toFixed(1) }}</span>
                     </div>
                     <div class="rating-text">평균 별점</div>
                   </div>
@@ -142,11 +136,20 @@
                   <div class="reviews-preview">
                     <div class="preview-header">
                       <h4>최근 리뷰</h4>
-                      <span class="review-count">총 0개</span>
+                      <span class="review-count">총 {{ reviews.length }}개</span>
                     </div>
                     <div class="preview-list">
-                      <div class="no-reviews">
+                      <div v-if="reviews.length === 0" class="no-reviews">
                         <span>리뷰 데이터가 없습니다.</span>
+                      </div>
+                      <div v-else v-for="review in recentReviews" :key="review.id" class="preview-item">
+                        <div class="preview-rating">
+                          <v-icon v-for="i in 5" :key="i" class="star small" :class="{ filled: i <= review.rating }">
+                            mdi-star
+                          </v-icon>
+                          <span>{{ review.rating }}</span>
+                        </div>
+                        <div class="preview-content">{{ review.content }}</div>
                       </div>
                     </div>
                   </div>
@@ -191,17 +194,7 @@
             </div>
             <div class="card-content">
               <div class="map-container">
-                <div class="map">
-                  <div class="map-location">GS칼텍스</div>
-                  <div class="map-location">홈플러스</div>
-                  <div class="map-location">광산세무서</div>
-                  <div class="map-location">수완중흥S클래스</div>
-                  <div class="map-location">운남주공</div>
-                  <div class="map-location">금구초등학교</div>
-                  <div class="map-location">대반초등학교</div>
-                  <div class="map-location">운남고등학교</div>
-                  <div class="robot-marker"></div>
-                </div>
+                <div id="admin-map" class="admin-kakao-map"></div>
               </div>
             </div>
           </div>
@@ -221,9 +214,10 @@
   import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BarChart from '../chart/BarChart.vue'
+import RatingChart from '../chart/RatingChart.vue'
 import ChatModal from '../modal/ChatModal.vue'
 import ChatCard from '../parts/ChatCard.vue'
-import { getLogs, getRobotList } from '../../api/examples'
+import { getLogs, getRobotList, getReviews, getReviewRating } from '../../api/examples'
 import { useSettingsStore } from '../../stores/settingsStore'
   const router = useRouter()
 
@@ -240,6 +234,15 @@ const isLoadingLogs = ref(false)
 // 로봇 관련 데이터
 const robotList = ref([])
 const isLoadingRobots = ref(false)
+
+// 리뷰 관련 데이터
+const reviews = ref([])
+const isLoadingReviews = ref(false)
+const ratingData = ref({})
+const isLoadingRating = ref(false)
+
+// 카카오맵 관련
+const adminMap = ref(null)
   
 
   // Methods
@@ -299,6 +302,36 @@ const offlineCount = computed(() =>
   robotList.value.filter(robot => !robot.online).length
 )
 
+// 리뷰 관련 computed properties
+const averageRating = computed(() => {
+  if (reviews.value.length === 0) return 0
+  const totalRating = reviews.value.reduce((sum, review) => sum + review.rating, 0)
+  return totalRating / reviews.value.length
+})
+
+const recentReviews = computed(() => {
+  return reviews.value.slice(0, 3) // 최근 3개 리뷰만 표시
+})
+
+const ratingChartData = computed(() => {
+  if (!ratingData.value || !ratingData.value.ratingDistribution) return []
+  
+  const distribution = ratingData.value.ratingDistribution
+  return [
+    distribution.oneStar || 0,
+    distribution.twoStar || 0,
+    distribution.threeStar || 0,
+    distribution.fourStar || 0,
+    distribution.fiveStar || 0
+  ]
+})
+
+const ratingChartCategories = computed(() => ['1점', '2점', '3점', '4점', '5점'])
+
+const ratingChartColors = computed(() => ['#ff6b6b', '#ffa726', '#ffd54f', '#66bb6a', '#42a5f5'])
+
+
+
 // 로봇 관련 헬퍼 메서드들
 const getRobotItemClass = (robot) => {
   return {
@@ -335,6 +368,52 @@ const fetchRobotList = async () => {
     robotList.value = []
   } finally {
     isLoadingRobots.value = false
+  }
+}
+
+// 리뷰 목록 가져오기
+const fetchReviews = async () => {
+  try {
+    isLoadingReviews.value = true
+    const response = await getReviews()
+    
+    if (response.result === 'success' && response.data) {
+      reviews.value = response.data
+      console.log('리뷰 목록 조회 성공:', reviews.value)
+    } else if (response.result === 'error') {
+      console.error('리뷰 목록 API 에러:', response.error)
+      reviews.value = []
+    } else {
+      reviews.value = []
+    }
+  } catch (err) {
+    console.error('리뷰 목록 조회 오류:', err)
+    reviews.value = []
+  } finally {
+    isLoadingReviews.value = false
+  }
+}
+
+// 별점 통계 가져오기
+const fetchRatingData = async () => {
+  try {
+    isLoadingRating.value = true
+    const response = await getReviewRating()
+    
+    if (response.result === 'success' && response.data) {
+      ratingData.value = response.data
+      console.log('별점 통계 조회 성공:', ratingData.value)
+    } else if (response.result === 'error') {
+      console.error('별점 통계 API 에러:', response.error)
+      ratingData.value = {}
+    } else {
+      ratingData.value = {}
+    }
+  } catch (err) {
+    console.error('별점 통계 조회 오류:', err)
+    ratingData.value = {}
+  } finally {
+    isLoadingRating.value = false
   }
 }
 
@@ -410,9 +489,11 @@ const startAutoRefresh = () => {
   
   if (settingsStore.settings.logAutoRefresh) {
     logInterval = setInterval(() => {
-      console.log(`🔄 ${settingsStore.settings.logRefreshInterval / 1000}초마다 로그 데이터 자동 업데이트...`)
+      console.log(`🔄 ${settingsStore.settings.logRefreshInterval / 1000}초마다 데이터 자동 업데이트...`)
       fetchRecentLogs()
       fetchRobotList()
+      fetchReviews()
+      fetchRatingData()
     }, settingsStore.settings.logRefreshInterval)
   }
 }
@@ -423,6 +504,48 @@ const stopAutoRefresh = () => {
     clearInterval(logInterval)
     logInterval = null
   }
+}
+
+// 카카오맵 초기화
+const initAdminKakaoMap = () => {
+  if (!settingsStore.settings.autoLoadKakaoMap) {
+    console.log('카카오맵 자동 로드가 비활성화되어 있습니다.')
+    return
+  }
+  
+  if (window.kakao && window.kakao.maps) {
+    const container = document.getElementById('admin-map')
+    if (!container) {
+      console.log('카카오맵 컨테이너를 찾을 수 없습니다.')
+      return
+    }
+    
+    const options = {
+      center: new window.kakao.maps.LatLng(37.5565, 126.972), // 서울 시청 근처
+      level: 3
+    }
+    
+    adminMap.value = new window.kakao.maps.Map(container, options)
+    console.log('관리자 페이지 카카오맵 초기화 완료')
+  }
+}
+
+// 카카오맵 스크립트 로드
+const loadAdminKakaoMapScript = () => {
+  if (document.querySelector('script[src*="kakao"]')) {
+    // 이미 로드된 경우
+    initAdminKakaoMap()
+    return
+  }
+  
+  const script = document.createElement('script')
+  script.src = `//dapi.kakao.com/v2/maps/sdk.js?appkey=da17381f8255309ebdec1286b22aa97f&autoload=false`
+  script.onload = () => {
+    window.kakao.maps.load(() => {
+      initAdminKakaoMap()
+    })
+  }
+  document.head.appendChild(script)
 }
 
 // 설정 변경 감지
@@ -440,11 +563,18 @@ watch(() => settingsStore.settings.logRefreshInterval, (newValue) => {
   }
 })
 
-// 컴포넌트 마운트 시 로그 데이터 조회 및 자동 업데이트 시작
+// 컴포넌트 마운트 시 데이터 조회 및 자동 업데이트 시작
 onMounted(() => {
   fetchRecentLogs()
   fetchRobotList()
+  fetchReviews()
+  fetchRatingData()
   startAutoRefresh()
+  
+  // 카카오맵 로드
+  if (settingsStore.settings.autoLoadKakaoMap) {
+    loadAdminKakaoMapScript()
+  }
 })
 
 // 컴포넌트 언마운트 시 인터벌 정리
@@ -918,60 +1048,15 @@ onUnmounted(() => {
     min-height: 0;
   }
   
-  .donut-chart {
-    position: relative;
-    width: 120px;
-    height: 120px;
-  }
-  
-  .chart-outer {
-    width: 120px;
-    height: 120px;
-    border-radius: 50%;
-    border: 8px solid #3a57e8;
-    border-top-color: transparent;
-    transform: rotate(-45deg);
-  }
-  
-  .chart-inner {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    width: 80px;
-    height: 80px;
-    border-radius: 50%;
-    border: 6px solid #8a92a6;
-    border-top-color: transparent;
-    transform: rotate(-45deg);
-  }
-  
-  .chart-legend {
+  .chart-section {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-  }
-  
-  .legend-item {
-    display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    font-weight: 500;
+    justify-content: center;
   }
   
-  .legend-color {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-  }
-  
-  .legend-color.blue {
-    background-color: #3a57e8;
-  }
-  
-  .legend-color.light-blue {
-    background-color: #5c6ca5;
-  }
+
   
   /* Likes 카드 스타일 */
   .likes-layout {
@@ -1012,11 +1097,16 @@ onUnmounted(() => {
   
   .star {
     font-size: 24px;
-    color: #ffd700;
+    color: #8a92a6;
   }
   
   .star.small {
-    font-size: 16px;
+    font-size: 12px;
+    color: #8a92a6;
+  }
+  
+  .star.filled {
+    color: #ffd700;
   }
   
   .rating-value {
@@ -1132,47 +1222,11 @@ onUnmounted(() => {
     padding: 16px;
   }
   
-  .map {
-    position: relative;
+  .admin-kakao-map {
+    width: 100%;
     height: 100%;
-    background-color: #1a1f2e;
     border-radius: 6px;
-  }
-  
-  .map-location {
-    position: absolute;
-    font-size: 12px;
-    color: #8a92a6;
-    padding: 4px 8px;
-    background-color: #222738;
-    border-radius: 4px;
-  }
-  
-  .robot-container {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    padding-top: 12px;
-  }
-  
-  .map-location:nth-child(1) { top: 10%; left: 20%; }
-  .map-location:nth-child(2) { top: 20%; left: 60%; }
-  .map-location:nth-child(3) { top: 40%; left: 10%; }
-  .map-location:nth-child(4) { top: 50%; left: 70%; }
-  .map-location:nth-child(5) { top: 60%; left: 30%; }
-  .map-location:nth-child(6) { top: 70%; left: 80%; }
-  .map-location:nth-child(7) { top: 80%; left: 15%; }
-  .map-location:nth-child(8) { top: 90%; left: 50%; }
-  
-  .robot-marker {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 12px;
-    height: 12px;
-    background-color: #ff4757;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
+    background-color: #1a1f2e;
   }
   
   /* 반응형 디자인 */
@@ -1191,7 +1245,7 @@ onUnmounted(() => {
       gap: 16px;
     }
     
-    .donut-section {
+    .chart-section {
       justify-content: center;
     }
   }
