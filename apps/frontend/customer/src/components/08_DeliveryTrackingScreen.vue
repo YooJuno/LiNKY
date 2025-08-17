@@ -142,8 +142,7 @@ const error = ref(null)
 const isConnected = ref(false)
 const currentImage = ref(null)
 const lastUpdateTime = ref('연결 대기 중...')
-const locationEventSource = ref(null) // 위치용 SSE
-const streamingEventSource = ref(null) // 스트리밍용 SSE
+const eventSource = ref(null) // 단일 SSE 연결
 const robotMarker = ref(null) // 로봇 마커
 const pickupOverlay = ref(null) // 픽업존 오버레이
 const isPickupZoneSet = ref(false) // 픽업존이 설정되었는지 여부
@@ -370,55 +369,44 @@ const createPickupZone = (lat, lng) => {
   }
 }
 
-// 위치 추적 중지 (로봇 마커, 픽업존 제거)
-const stopLocationTracking = () => {
-  // 로봇 마커 제거
-  if (robotMarker.value) {
-    robotMarker.value.setMap(null)
-    robotMarker.value = null
-  }
-  
-  // 픽업존 제거
-  if (pickupOverlay.value) {
-    pickupOverlay.value.setMap(null)
-    pickupOverlay.value = null
-  }
-  
-  // 픽업존 설정 상태 초기화
-  isPickupZoneSet.value = false
-  
-  console.log('📍 위치 추적 중지됨 (마커 및 픽업존 제거)')
-}
 
-// admin과 동일한 방식: 두 개의 별도 SSE 연결 사용
 
-// 위치용 SSE 연결 시작
-const startLocationConnection = () => {
+// admin과 동일한 방식: 단일 SSE 연결 사용
+
+// 단일 SSE 연결 시작
+const startStreamingConnection = () => {
   try {
-    console.log(`로봇 ${appStore.robotId} 위치 SSE 연결 시작...`)
+    console.log(`로봇 ${appStore.robotId} SSE 연결 시작...`)
     
     // 기존 연결이 있으면 닫기
-    if (locationEventSource.value) {
-      locationEventSource.value.close()
+    if (eventSource.value) {
+      eventSource.value.close()
     }
     
-    // 위치용 SSE 연결 생성
-    const locationUrl = `${API_BASE_URL}/api/v1/streaming/location/subscribe/${appStore.robotId}`
-    locationEventSource.value = new EventSource(locationUrl)
+    // 단일 SSE 연결 생성 (customer에서 실제로 작동하는 엔드포인트)
+    const streamingUrl = `${API_BASE_URL}/api/v1/streaming/subscribe/${appStore.robotId}`
+    eventSource.value = new EventSource(streamingUrl)
     
     // 연결 성공
-    locationEventSource.value.onopen = (event) => {
-      console.log(`로봇 ${appStore.robotId} 위치 SSE 연결 성공`)
+    eventSource.value.onopen = (event) => {
+      console.log(`로봇 ${appStore.robotId} SSE 연결 성공`)
+      isConnected.value = true
+      isLoading.value = false
+      error.value = null
+      
+      // SSE 연결 성공 시 카운트다운 시작
+      if (!isCountdownStarted.value) {
+        startCountdownFromSSE()
+        console.log('✅ SSE 연결 성공으로 카운트다운 시작!')
+      }
     }
     
     // robotLocation 이벤트 수신
-    locationEventSource.value.addEventListener('robotLocation', (event) => {
+    eventSource.value.addEventListener('robotLocation', (event) => {
       try {
         console.log(`로봇 ${appStore.robotId} 위치 데이터 수신:`, event.data)
         
         const locationData = JSON.parse(event.data)
-        console.log(`로봇 ${appStore.robotId} 파싱된 위치 데이터:`, locationData)
-        
         if (locationData.latitude && locationData.longitude) {
           appStore.robotPosition = {
             latitude: locationData.latitude,
@@ -441,115 +429,40 @@ const startLocationConnection = () => {
       }
     })
 
-    // robotStreamingImage 이벤트 수신 (위치 연결에서도 스트리밍 데이터 처리)
-    locationEventSource.value.addEventListener('robotStreamingImage', (event) => {
-      handleRobotStreamingImage(event)
-    })
-
-    // 일반 메시지 수신
-    locationEventSource.value.onmessage = (event) => {
-      console.log(`로봇 ${appStore.robotId} 위치 일반 메시지 수신:`, event.data)
-    }
-    
-    // 에러 처리
-    locationEventSource.value.onerror = (event) => {
-      console.error(`로봇 ${appStore.robotId} 위치 SSE 연결 오류:`, event)
-    }
-    
-  } catch (error) {
-    console.error(`로봇 ${appStore.robotId} 위치 SSE 연결 시작 실패:`, error)
-  }
-}
-
-// 스트리밍용 SSE 연결 시작
-const startStreamingConnection = () => {
-  try {
-    console.log(`로봇 ${appStore.robotId} 스트리밍 SSE 연결 시작...`)
-    
-    // 기존 연결이 있으면 닫기
-    if (streamingEventSource.value) {
-      streamingEventSource.value.close()
-    }
-    
-    // 스트리밍용 SSE 연결 생성
-    const streamingUrl = `${API_BASE_URL}/api/v1/streaming/subscribe/${appStore.robotId}`
-    streamingEventSource.value = new EventSource(streamingUrl)
-    
-    // 연결 성공
-    streamingEventSource.value.onopen = (event) => {
-      console.log(`로봇 ${appStore.robotId} 스트리밍 SSE 연결 성공`)
-      isConnected.value = true
-      isLoading.value = false
-      error.value = null
-      
-      // SSE 연결 성공 시 카운트다운 시작
-      if (!isCountdownStarted.value) {
-        startCountdownFromSSE()
-        console.log('✅ 스트리밍 SSE 연결 성공으로 카운트다운 시작!')
-      }
-    }
-    
     // robotStreamingImage 이벤트 수신
-    streamingEventSource.value.addEventListener('robotStreamingImage', (event) => {
+    eventSource.value.addEventListener('robotStreamingImage', (event) => {
       handleRobotStreamingImage(event)
     })
 
-    // robotLocation 이벤트 수신 (스트리밍 연결에서도 위치 데이터 처리)
-    streamingEventSource.value.addEventListener('robotLocation', (event) => {
-      try {
-        console.log(`로봇 ${appStore.robotId} 스트리밍에서 위치 데이터 수신:`, event.data)
-        
-        const locationData = JSON.parse(event.data)
-        if (locationData.latitude && locationData.longitude) {
-          appStore.robotPosition = {
-            latitude: locationData.latitude,
-            longitude: locationData.longitude
-          }
-          
-          // 지도에 로봇 마커 업데이트
-          if (window.deliveryMap) {
-            updateRobotMarker()
-          }
-          
-          // 첫 번째 위치를 받았을 때만 카운트다운 시작
-          if (!isCountdownStarted.value) {
-            startCountdownFromSSE()
-            console.log('✅ 스트리밍에서 위치 데이터 수신으로 카운트다운 시작!')
-          }
-        }
-      } catch (error) {
-        console.error(`로봇 ${appStore.robotId} 스트리밍에서 위치 데이터 처리 실패:`, error)
-      }
-    })
-
     // 일반 메시지 수신
-    streamingEventSource.value.onmessage = (event) => {
-      console.log(`로봇 ${appStore.robotId} 스트리밍 일반 메시지 수신:`, event.data)
+    eventSource.value.onmessage = (event) => {
+      console.log(`로봇 ${appStore.robotId} 일반 메시지 수신:`, event.data)
     }
     
     // 에러 처리
-    streamingEventSource.value.onerror = (event) => {
-      console.error(`로봇 ${appStore.robotId} 스트리밍 SSE 연결 오류:`, event)
+    eventSource.value.onerror = (event) => {
+      console.error(`로봇 ${appStore.robotId} SSE 연결 오류:`, event)
       isConnected.value = false
       isLoading.value = false
-      error.value = '스트리밍 SSE 연결에 실패했습니다.'
+      error.value = 'SSE 연결에 실패했습니다.'
     }
     
   } catch (error) {
-    console.error(`로봇 ${appStore.robotId} 스트리밍 SSE 연결 시작 실패:`, error)
+    console.error(`로봇 ${appStore.robotId} SSE 연결 시작 실패:`, error)
     isLoading.value = false
     error.value = '스트리밍을 시작할 수 없습니다: ' + error.message
   }
 }
 
-// 스트리밍 시작 (admin과 동일한 방식)
+
+
+// 스트리밍 시작 (admin과 동일한 방식: 단일 SSE 연결)
 const startStreaming = async () => {
   try {
     isLoading.value = true
     error.value = null
     
-    // 두 개의 별도 SSE 연결 시작 (admin과 동일)
-    startLocationConnection()
+    // 단일 SSE 연결 시작 (admin과 동일)
     startStreamingConnection()
     
   } catch (err) {
@@ -686,18 +599,12 @@ const handleRobotStreamingImage = (event) => {
   }
 }
 
-// 스트리밍 중지 (admin과 동일한 방식)
+// 스트리밍 중지 (admin과 동일한 방식: 단일 SSE 연결)
 const stopStreaming = () => {
-  // 위치용 SSE 연결 중지
-  if (locationEventSource.value) {
-    locationEventSource.value.close()
-    locationEventSource.value = null
-  }
-  
-  // 스트리밍용 SSE 연결 중지
-  if (streamingEventSource.value) {
-    streamingEventSource.value.close()
-    streamingEventSource.value = null
+  // 단일 SSE 연결 중지
+  if (eventSource.value) {
+    eventSource.value.close()
+    eventSource.value = null
   }
   
   isConnected.value = false
@@ -714,8 +621,6 @@ const goBackToMap = () => {
   showStreaming.value = false
   // 스트리밍 중지
   stopStreaming()
-  // 위치 추적 중지
-  stopLocationTracking()
 }
 
 // 이미지 로드 성공 핸들러
@@ -938,7 +843,6 @@ onMounted(() => {
 // 컴포넌트 언마운트 시 정리
 onUnmounted(() => {
   stopStreaming()
-  stopLocationTracking()
   if (countdownIntervalId) {
     clearInterval(countdownIntervalId)
     countdownIntervalId = null
