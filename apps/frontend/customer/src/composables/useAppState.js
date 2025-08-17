@@ -1,6 +1,5 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getApiUrl, API_ENDPOINTS } from '../config/api'
 
 // 전역 상태 변수들
 const capturedImage = ref('')
@@ -13,9 +12,6 @@ const robotId = ref('')      // 로봇 ID
 const orderId = ref('')      // 주문 ID
 const sectionNum = ref('')   // 음식함 번호
 const robotPosition = ref({ latitude: 0, longitude: 0 }) // 로봇 현재 위치
-
-// 위치 전용 SSE 관련
-const locationEventSource = ref(null) // 위치 전용 SSE 연결
 
 // URL에서 모든 파라미터 파싱하는 함수 (전역 함수)
 export const parseUrlParameters = () => {
@@ -147,57 +143,6 @@ export const useAppState = () => {
     console.log('챗봇 닫기')
   }
 
-  // 위치 전용 SSE 시작 함수
-  const startLocationSSE = (robotId) => {
-    if (!robotId || locationEventSource.value) {
-      console.log('📍 useAppState: SSE 시작 조건 불충족 또는 이미 연결됨')
-      return
-    }
-
-    try {
-      const url = getApiUrl(`${API_ENDPOINTS.STREAMING}/${robotId}`)
-      console.log('📍 useAppState: 위치 SSE 연결 시작:', url)
-      
-      const es = new EventSource(url)
-      locationEventSource.value = es
-
-      es.addEventListener('robotLocation', (event) => {
-        try {
-          console.log('🎯 robotLocation 이벤트 수신됨! (useAppState에서)')
-          const data = JSON.parse(event.data)
-          if (data.latitude != null && data.longitude != null) {
-            robotPosition.value = { latitude: data.latitude, longitude: data.longitude }
-            console.log('✅ useAppState robotPosition 업데이트됨:', robotPosition.value)
-          }
-        } catch (error) {
-          console.error('❌ 위치 데이터 파싱 실패:', error)
-        }
-      })
-
-      es.onopen = () => {
-        console.log('🎉 위치 SSE 연결 성공! (useAppState에서)')
-      }
-
-      es.onerror = (error) => {
-        console.error('💥 위치 SSE 연결 에러:', error)
-        // 필요 시 재시도 로직 고려
-      }
-      
-      console.log('✅ useAppState: 위치 SSE 연결 설정 완료')
-    } catch (error) {
-      console.error('❌ useAppState: 위치 SSE 시작 실패:', error)
-    }
-  }
-
-  // 위치 전용 SSE 중지 함수
-  const stopLocationSSE = () => {
-    if (locationEventSource.value) {
-      locationEventSource.value.close()
-      locationEventSource.value = null
-      console.log('📍 useAppState: 위치 전용 SSE 연결 중지됨')
-    }
-  }
-
   return {
     capturedImage,
     deliveryLocation,
@@ -207,9 +152,6 @@ export const useAppState = () => {
     orderId,
     sectionNum,
     robotPosition,
-    locationEventSource,
-    startLocationSSE,
-    stopLocationSSE,
     goToWelcome,
     goToHowToUse,
     goToTermsAgreement,

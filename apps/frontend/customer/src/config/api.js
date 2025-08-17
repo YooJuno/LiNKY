@@ -34,7 +34,6 @@ api.interceptors.response.use(
 // API 엔드포인트들
 export const API_ENDPOINTS = {
   AI_CHAT: '/v1/ai/chat',
-  STREAMING: '/v1/streaming/subscribe',
   FILE_UPLOAD: '/v1/files',
   ORDER_LOCATION: '/v1/orders',
   REVIEWS: '/v1/reviews',

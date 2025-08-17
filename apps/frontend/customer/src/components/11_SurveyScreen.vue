@@ -132,20 +132,53 @@ const toggleOption = (option) => {
 
 // URL에서 주문번호 가져오기
 const getOrderCode = () => {
-  console.log('스토어의 orderCode:', appStore.orderCode)
+  console.log('🔍 getOrderCode() 호출됨')
+  console.log('🔍 스토어의 orderCode:', appStore.orderCode)
+  console.log('🔍 전체 URL:', window.location.href)
+  console.log('🔍 URL 검색 파라미터:', window.location.search)
   
-  // orderCode가 없으면 URL 파라미터에서 가져오기 시도
-  if (!appStore.orderCode || appStore.orderCode === '') {
-    const urlParams = new URLSearchParams(window.location.search)
-    const codeFromUrl = urlParams.get('code')
-    console.log('URL에서 가져온 orderCode:', codeFromUrl)
-    
-    if (codeFromUrl && codeFromUrl.trim() !== '') {
-      return codeFromUrl.trim()
+  // 1. 스토어에서 orderCode 확인
+  if (appStore.orderCode && appStore.orderCode.trim() !== '') {
+    console.log('✅ 스토어에서 orderCode 가져옴:', appStore.orderCode)
+    return appStore.orderCode.trim()
+  }
+  
+  // 2. URL 파라미터에서 다양한 키로 주문번호 찾기
+  const urlParams = new URLSearchParams(window.location.search)
+  console.log('🔍 URL 파라미터 전체:', Object.fromEntries(urlParams.entries()))
+  
+  // 가능한 키들로 주문번호 찾기
+  const possibleKeys = ['code', 'orderCode', 'orderId', 'order_id', 'id']
+  for (const key of possibleKeys) {
+    const value = urlParams.get(key)
+    if (value && value.trim() !== '') {
+      console.log(`✅ URL 파라미터 '${key}'에서 주문번호 가져옴:`, value)
+      return value.trim()
     }
   }
   
-  return appStore.orderCode
+  // 3. 스토어의 다른 필드들 확인
+  console.log('🔍 스토어 전체 상태:', {
+    orderCode: appStore.orderCode,
+    orderId: appStore.orderId,
+    robotId: appStore.robotId,
+    sectionNum: appStore.sectionNum
+  })
+  
+  // 4. orderId가 있으면 그것을 사용 (백엔드에서 code로 변환 가능)
+  if (appStore.orderId && appStore.orderId.toString().trim() !== '') {
+    console.log('✅ 스토어의 orderId를 orderCode로 사용:', appStore.orderId)
+    return appStore.orderId.toString().trim()
+  }
+  
+  console.error('❌ 주문번호를 찾을 수 없음')
+  console.error('❌ 사용 가능한 데이터:', {
+    storeOrderCode: appStore.orderCode,
+    storeOrderId: appStore.orderId,
+    urlParams: Object.fromEntries(urlParams.entries())
+  })
+  
+  return null
 }
 
 // 리뷰 제출 함수
@@ -155,6 +188,14 @@ const submitSurvey = async () => {
     
     // orderCode 검증
     if (!orderCode || orderCode === '') {
+      console.error('❌ 주문번호 검증 실패')
+      console.error('❌ orderCode 값:', orderCode)
+      console.error('❌ 현재 URL:', window.location.href)
+      console.error('❌ 스토어 상태:', {
+        orderCode: appStore.orderCode,
+        orderId: appStore.orderId,
+        robotId: appStore.robotId
+      })
       throw new Error('주문번호가 없습니다. URL을 확인해주세요.')
     }
     
