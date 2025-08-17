@@ -24,7 +24,10 @@ public class AdminReviewController {
 
         ReviewStatisticsResponseDto statistics = reviewService.getReviewStatistics();
 
-        log.info("[Admin] 리뷰 통계 조회 완료 - 평균 평점: {}", statistics.averageRating());
+        log.info("[Admin] 리뷰 통계 조회 완료 - 평균 평점: {}, 총 주문: {}, 총 리뷰: {}",
+                statistics.averageRating(),
+                statistics.totalOrders(),
+                statistics.totalReviews());
         return ApiResponseEntity.successResponseEntity(statistics);
     }
 
