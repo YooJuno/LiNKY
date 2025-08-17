@@ -37,7 +37,6 @@ export const API_ENDPOINTS = {
   STREAMING: '/v1/streaming/subscribe',
   FILE_UPLOAD: '/v1/files',
   ORDER_LOCATION: '/v1/orders',
-  STREAMING_TEST: '/v1/streaming/subscribe/test',
   REVIEWS: '/v1/reviews',
   // 필요한 다른 엔드포인트들 추가
 }
@@ -63,11 +62,6 @@ export const apiFunctions = {
     return api.patch(`${API_ENDPOINTS.ORDER_LOCATION}/${orderId}/location`, locationData)
   },
 
-  // 스트리밍 테스트
-  testStreaming: () => {
-    return api.get(API_ENDPOINTS.STREAMING_TEST)
-  },
-
   // 리뷰 제출
   submitReview: (reviewData) => {
     return api.post(API_ENDPOINTS.REVIEWS, reviewData)
@@ -80,4 +74,4 @@ export const getApiBaseUrl = () => '/api'
 export const getApiUrl = (endpoint) => `/api${endpoint}`
 
 // 함수들을 직접 export (컴포넌트 호환성)
-export const { sendAiMessage, uploadFile, setOrderLocation, testStreaming, submitReview } = apiFunctions
+export const { sendAiMessage, uploadFile, setOrderLocation, submitReview } = apiFunctions

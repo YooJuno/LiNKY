@@ -372,14 +372,24 @@ const createPickupZone = (lat, lng) => {
 
 // admin과 동일한 방식: 단일 SSE 연결 사용
 
+// 연결 상태 모니터링 변수들
+let connectionCheckInterval = null
+let lastDataReceivedTime = null
+const connectionTimeout = 30000 // 30초 동안 데이터가 없으면 연결 문제로 간주
+
 // 단일 SSE 연결 시작
 const startStreamingConnection = () => {
   try {
-    console.log(`로봇 ${appStore.robotId} SSE 연결 시작...`)
+    console.log(`🚀 로봇 ${appStore.robotId} SSE 연결 시작...`)
     
     // 기존 연결이 있으면 닫기
     if (eventSource.value) {
       eventSource.value.close()
+    }
+    
+    // 기존 연결 체크 인터벌 정리
+    if (connectionCheckInterval) {
+      clearInterval(connectionCheckInterval)
     }
     
     // 단일 SSE 연결 생성 (customer의 다른 API와 동일한 방식)
@@ -389,10 +399,14 @@ const startStreamingConnection = () => {
     
     // 연결 성공
     eventSource.value.onopen = (event) => {
-      console.log(`로봇 ${appStore.robotId} SSE 연결 성공`)
+      console.log(`✅ 로봇 ${appStore.robotId} SSE 연결 성공`)
       isConnected.value = true
       isLoading.value = false
       error.value = null
+      lastDataReceivedTime = Date.now()
+      
+      // 연결 상태 지속 모니터링 시작
+      startConnectionMonitoring()
       
       // SSE 연결 성공 시 카운트다운 시작
       if (!isCountdownStarted.value) {
@@ -404,7 +418,8 @@ const startStreamingConnection = () => {
     // robotLocation 이벤트 수신
     eventSource.value.addEventListener('robotLocation', (event) => {
       try {
-        console.log(`로봇 ${appStore.robotId} 위치 데이터 수신:`, event.data)
+        console.log(`📍 로봇 ${appStore.robotId} 위치 데이터 수신:`, event.data)
+        lastDataReceivedTime = Date.now() // 데이터 수신 시간 업데이트
         
         const locationData = JSON.parse(event.data)
         if (locationData.latitude && locationData.longitude) {
@@ -425,33 +440,107 @@ const startStreamingConnection = () => {
           }
         }
       } catch (error) {
-        console.error(`로봇 ${appStore.robotId} 위치 데이터 처리 실패:`, error)
+        console.error(`❌ 로봇 ${appStore.robotId} 위치 데이터 처리 실패:`, error)
       }
     })
 
     // robotStreamingImage 이벤트 수신
     eventSource.value.addEventListener('robotStreamingImage', (event) => {
+      lastDataReceivedTime = Date.now() // 데이터 수신 시간 업데이트
       handleRobotStreamingImage(event)
     })
 
     // 일반 메시지 수신
     eventSource.value.onmessage = (event) => {
-      console.log(`로봇 ${appStore.robotId} 일반 메시지 수신:`, event.data)
+      console.log(`📨 로봇 ${appStore.robotId} 일반 메시지 수신:`, event.data)
+      lastDataReceivedTime = Date.now() // 데이터 수신 시간 업데이트
     }
     
-    // 에러 처리
+    // 에러 처리 및 상세 로깅
     eventSource.value.onerror = (event) => {
-      console.error(`로봇 ${appStore.robotId} SSE 연결 오류:`, event)
+      const errorDetails = {
+        timestamp: new Date().toISOString(),
+        robotId: appStore.robotId,
+        eventType: event.type,
+        readyState: eventSource.value?.readyState,
+        url: eventSource.value?.url,
+        error: event
+      }
+      
+      console.error(`💥 로봇 ${appStore.robotId} SSE 연결 오류 상세:`, errorDetails)
+      
+      // readyState에 따른 상세 에러 메시지
+      let errorMessage = 'SSE 연결에 실패했습니다.'
+      if (eventSource.value) {
+        switch (eventSource.value.readyState) {
+          case EventSource.CONNECTING:
+            errorMessage = 'SSE 연결 시도 중...'
+            break
+          case EventSource.OPEN:
+            errorMessage = 'SSE 연결이 열려있지만 데이터 수신 실패'
+            break
+          case EventSource.CLOSED:
+            errorMessage = 'SSE 연결이 닫혀있음'
+            break
+          default:
+            errorMessage = 'SSE 연결 상태 불명확'
+        }
+      }
+      
+      console.error(`🔍 SSE 연결 상태: ${errorMessage}`)
+      console.error(`🔍 readyState: ${eventSource.value?.readyState}`)
+      console.error(`🔍 URL: ${eventSource.value?.url}`)
+      
       isConnected.value = false
       isLoading.value = false
-      error.value = 'SSE 연결에 실패했습니다.'
+      error.value = errorMessage
+      
+      // 연결 상태 모니터링 중지
+      if (connectionCheckInterval) {
+        clearInterval(connectionCheckInterval)
+      }
     }
     
   } catch (error) {
-    console.error(`로봇 ${appStore.robotId} SSE 연결 시작 실패:`, error)
+    console.error(`❌ 로봇 ${appStore.robotId} SSE 연결 시작 실패:`, error)
+    console.error(`🔍 에러 상세:`, {
+      message: error.message,
+      stack: error.stack,
+      robotId: appStore.robotId,
+      timestamp: new Date().toISOString()
+    })
     isLoading.value = false
     error.value = '스트리밍을 시작할 수 없습니다: ' + error.message
   }
+}
+
+// 연결 상태 지속 모니터링
+const startConnectionMonitoring = () => {
+  connectionCheckInterval = setInterval(() => {
+    if (!eventSource.value || eventSource.value.readyState === EventSource.CLOSED) {
+      console.warn(`⚠️ 로봇 ${appStore.robotId} SSE 연결이 닫혀있음`)
+      return
+    }
+    
+    const now = Date.now()
+    const timeSinceLastData = lastDataReceivedTime ? now - lastDataReceivedTime : 0
+    
+    // 30초 동안 데이터가 없으면 경고
+    if (timeSinceLastData > connectionTimeout) {
+      console.warn(`⚠️ 로봇 ${appStore.robotId} SSE 연결은 열려있지만 ${Math.round(timeSinceLastData/1000)}초 동안 데이터 수신 없음`)
+      console.warn(`🔍 마지막 데이터 수신: ${lastDataReceivedTime ? new Date(lastDataReceivedTime).toLocaleTimeString() : '없음'}`)
+      console.warn(`🔍 현재 시간: ${new Date().toLocaleTimeString()}`)
+      console.warn(`🔍 연결 상태: ${eventSource.value.readyState === EventSource.OPEN ? 'OPEN' : 'CLOSED'}`)
+    }
+    
+    // 연결 상태 로깅
+    console.log(`🔍 로봇 ${appStore.robotId} SSE 연결 상태:`, {
+      readyState: eventSource.value.readyState,
+      isConnected: isConnected.value,
+      timeSinceLastData: Math.round(timeSinceLastData/1000) + '초',
+      lastDataReceived: lastDataReceivedTime ? new Date(lastDataReceivedTime).toLocaleTimeString() : '없음'
+    })
+  }, 10000) // 10초마다 체크
 }
 
 
@@ -605,6 +694,12 @@ const stopStreaming = () => {
   if (eventSource.value) {
     eventSource.value.close()
     eventSource.value = null
+  }
+  
+  // 연결 상태 모니터링 중지
+  if (connectionCheckInterval) {
+    clearInterval(connectionCheckInterval)
+    connectionCheckInterval = null
   }
   
   isConnected.value = false
@@ -849,6 +944,12 @@ onUnmounted(() => {
   }
   if (currentImage.value) {
     URL.revokeObjectURL(currentImage.value)
+  }
+  
+  // 연결 상태 모니터링 정리
+  if (connectionCheckInterval) {
+    clearInterval(connectionCheckInterval)
+    connectionCheckInterval = null
   }
 })
 </script>
