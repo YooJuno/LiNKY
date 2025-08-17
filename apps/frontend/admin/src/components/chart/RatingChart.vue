@@ -45,8 +45,11 @@ const props = defineProps({
 })
 
 const maxValue = computed(() => {
+  console.log('RatingChart maxValue computed 실행:', props.data)
   if (props.data.length === 0) return 1
-  return Math.max(...props.data, 1)
+  const max = Math.max(...props.data, 1)
+  console.log('RatingChart maxValue 결과:', max)
+  return max
 })
 </script>
 
@@ -58,6 +61,9 @@ const maxValue = computed(() => {
   flex-direction: column;
   justify-content: center;
   padding: 10px 0;
+  border: 1px solid #3a57e8;
+  border-radius: 8px;
+  background-color: #222738;
 }
 
 .chart-bars {
