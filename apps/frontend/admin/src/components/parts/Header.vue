@@ -30,7 +30,7 @@
     },
     notificationCount: {
       type: Number,
-      default: 6
+      default: 0
     },
     userName: {
       type: String,

@@ -53,8 +53,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { getLogs } from '../../api/examples'
+import { useSettingsStore } from '../../stores/settingsStore'
 
 // Reactive data
 const currentPage = ref(1)
@@ -63,7 +64,10 @@ const logData = ref([])
 const isLoading = ref(false)
 const error = ref(null)
 
-// 10초마다 자동으로 로그 데이터를 가져오는 인터벌
+// 설정 스토어
+const settingsStore = useSettingsStore()
+
+// 자동 새로고침 인터벌
 let logInterval = null
 
 const fetchLogData = async () => {
@@ -137,24 +141,53 @@ const changePage = (page) => {
   }
 }
 
+// 자동 새로고침 시작 함수
+const startAutoRefresh = () => {
+  if (logInterval) {
+    clearInterval(logInterval)
+  }
+  
+  if (settingsStore.settings.logAutoRefresh) {
+    logInterval = setInterval(() => {
+      console.log(`🔄 ${settingsStore.settings.logRefreshInterval / 1000}초마다 로그 데이터 자동 업데이트...`)
+      fetchLogData()
+    }, settingsStore.settings.logRefreshInterval)
+  }
+}
+
+// 자동 새로고침 중지 함수
+const stopAutoRefresh = () => {
+  if (logInterval) {
+    clearInterval(logInterval)
+    logInterval = null
+  }
+}
+
+// 설정 변경 감지
+watch(() => settingsStore.settings.logAutoRefresh, (newValue) => {
+  if (newValue) {
+    startAutoRefresh()
+  } else {
+    stopAutoRefresh()
+  }
+})
+
+watch(() => settingsStore.settings.logRefreshInterval, (newValue) => {
+  if (settingsStore.settings.logAutoRefresh) {
+    startAutoRefresh()
+  }
+})
+
 // 컴포넌트 마운트 시 로그 데이터 조회 및 자동 업데이트 시작
 onMounted(() => {
   fetchLogData()
-  
-  // 10초마다 자동으로 로그 데이터 업데이트
-  logInterval = setInterval(() => {
-    console.log('🔄 10초마다 로그 데이터 자동 업데이트...')
-    fetchLogData()
-  }, 10000) // 10초 = 10000ms
+  startAutoRefresh()
 })
 
 // 컴포넌트 언마운트 시 인터벌 정리
 onUnmounted(() => {
-  if (logInterval) {
-    clearInterval(logInterval)
-    logInterval = null
-    console.log('🧹 로그 자동 업데이트 인터벌 정리 완료')
-  }
+  stopAutoRefresh()
+  console.log('🧹 로그 자동 업데이트 인터벌 정리 완료')
 })
 </script>
 
