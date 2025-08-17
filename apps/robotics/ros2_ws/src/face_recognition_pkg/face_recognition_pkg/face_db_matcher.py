@@ -84,11 +84,14 @@ class FaceDBMatcherNode(Node):
         return bgr[y:y + h, x:x + w]
 
     def _embed_face(self, face_bgr):
-        # FaceNet 입력 규격에 맞게 전처리 (160x160 RGB)
         rgb = cv2.cvtColor(face_bgr, cv2.COLOR_BGR2RGB)
         rgb = cv2.resize(rgb, (160, 160))
         emb = self.embedder.embeddings([rgb.astype(np.float32)])[0]
+        # ★ 추가: 정규화
+        n = np.linalg.norm(emb) + 1e-12
+        emb = emb / n
         return emb
+
 
     def _l2(self, a, b) -> float:
         return float(np.linalg.norm(a - b))
