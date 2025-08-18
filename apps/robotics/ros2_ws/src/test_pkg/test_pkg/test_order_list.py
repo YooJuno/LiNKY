@@ -35,8 +35,8 @@ def main():
             "orderId": "101",
             "code": "A001",
             "tel": "010-1111-2222",
-            "customerLatitude": 35.179499,
-            "customerLongitude": 126.800970,
+            "customerLatitude": 2.725,
+            "customerLongitude": 0.421,
             "spaceNum": 1,
             "faceImage": img1
         },
@@ -44,8 +44,8 @@ def main():
             "orderId": "102",
             "code": "A002",
             "tel": "010-3333-4444",
-            "customerLatitude": 35.179484,
-            "customerLongitude": 126.800950,
+            "customerLatitude": 5.820, 
+            "customerLongitude": 6.608,
             "spaceNum": 2,
             "faceImage": img2
         }

@@ -13,16 +13,22 @@ from geometry_msgs.msg import Point
 
 MAX_ORDERS          = 3
 ALLOW_OVERWRITE     = True
-ARRIVE_RADIUS_M     = 1.2
-DOOR_OPEN_SEC       = 10.0
+
+# ARRIVE_RADIUS_M     = 1.2
+# DOOR_OPEN_SEC       = 10.0
+ARRIVE_RADIUS_M     = 0.4
+DOOR_OPEN_SEC       = 7.0
+
 FACE_CACHE_DIR      = "/tmp/face_cache"
 FACE_MAX_BYTES      = 3 * 1024 * 1024
 ROBOT_ID            = 1
 ARRIVAL_TIMEOUT_SEC = 30.0   # 얼굴 인증이 없는 주문: 도착 후 자동 완료까지 대기(초)
 
 # 복귀 목표(반드시 SLAM 좌표!)
-FINAL_GOAL_X = 4.386
-FINAL_GOAL_Y = 16.246
+# FINAL_GOAL_X = 4.386
+# FINAL_GOAL_Y = 16.246
+FINAL_GOAL_X = 8.379
+FINAL_GOAL_Y = 10.979
 
 RETURN_TOKEN = "__RETURN__"
 
